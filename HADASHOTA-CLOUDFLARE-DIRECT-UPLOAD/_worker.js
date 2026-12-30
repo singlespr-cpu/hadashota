@@ -249,7 +249,7 @@ export default {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
       return cors(json({ image: null, error: "retired_exact_source_media_only" }, 410, {
         "Cache-Control": "public, max-age=0, s-maxage=86400",
-        "X-Hadashota-Version": "253.0.0"
+        "X-Hadashota-Version": "253.0.1"
       }));
     }
 
@@ -260,7 +260,7 @@ export default {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
       return cors(json({ image: null, error: "retired_rights_policy" }, 410, {
         "Cache-Control": "public, max-age=0, s-maxage=86400",
-        "X-Hadashota-Version": "253.0.0"
+        "X-Hadashota-Version": "253.0.1"
       }));
     }
 
@@ -281,7 +281,7 @@ export default {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       // A home-page read must never initiate an external refresh.
       if(url.searchParams.get("summary")==="1"){
-        try{return json(await escalationHubCall(env,"/escalation/summary"),200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});}
+        try{return json(await escalationHubCall(env,"/escalation/summary"),200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.1"});}
         catch{return json({ok:false,latest:null},503,{"Cache-Control":"no-store"});}
       }
       return handleEscalation(request, env, ctx);
@@ -314,7 +314,7 @@ export default {
         return json({
           ok: sourceStatus.some((item) => item.ok),
           service: "hadashota-news",
-          version: "253.0.0",
+          version: "253.0.1",
           checkedAt,
           shard,
           configuredSources: SOURCES.length,
@@ -329,7 +329,7 @@ export default {
       return json({
         ok: true,
         service: "hadashota-news",
-        version: "253.0.0",
+        version: "253.0.1",
         time: new Date().toISOString(),
         configuredSources: SOURCES.length,
         configuredSiteSources: getShardSources("sites").length,
@@ -1916,7 +1916,7 @@ function publicNewsPayload(payload={}){
     if(cleanText(item?.displayTitle||item?.title))projected.push(item);
     else rejectedMissingTitle++;
   }
-  return {...payload,items:projected,publicProjection:true,rawSourceTextIncluded:false,sourceTitlesPreserved:true,version:"253.0.0",editorialQa:{policy:"v251-source-original",accepted:projected.length,rejectedMissingTitle,externalAiCalls:0,externalMediaLookup:false}};
+  return {...payload,items:projected,publicProjection:true,rawSourceTextIncluded:false,sourceTitlesPreserved:true,version:"253.0.1",editorialQa:{policy:"v251-source-original",accepted:projected.length,rejectedMissingTitle,externalAiCalls:0,externalMediaLookup:false}};
 }
 
 async function handleNewsBundle(request, env, ctx) {
@@ -1945,7 +1945,7 @@ async function handleNewsBundle(request, env, ctx) {
   if (missing.length && requestUrl.searchParams.get("partial")!=="1") {
     return cors(json({ ok: false, bundleMiss: true, missing }, 503, {
       "Cache-Control": "no-store",
-      "X-Hadashota-Version": "253.0.0"
+      "X-Hadashota-Version": "253.0.1"
     }));
   }
 
@@ -1953,7 +1953,7 @@ async function handleNewsBundle(request, env, ctx) {
   const bundleText = `{"ok":true,"generatedAt":${JSON.stringify(generatedAt)},"payloads":[${payloadTexts.map(x=>x||"null").join(",")}]}`;
   return cors(jsonText(bundleText, 200, {
     "Cache-Control": "no-store, max-age=0",
-    "X-Hadashota-Version": "253.0.0",
+    "X-Hadashota-Version": "253.0.1",
     "X-Hadashota-Bundle": "HIT"
   }));
 }
@@ -1993,7 +1993,7 @@ async function handleNews(request, env, ctx) {
         if (!cachedText) throw new Error("INVALID_CACHED_NEWS_PAYLOAD");
         return cors(jsonText(cachedText, 200, {
           "Cache-Control": "no-store, max-age=0",
-          "X-Hadashota-Version": "253.0.0",
+          "X-Hadashota-Version": "253.0.1",
           "X-Hadashota-Shard": shard,
           "X-Hadashota-Cache": "HIT"
         }));
@@ -2120,14 +2120,14 @@ async function handleNews(request, env, ctx) {
     const publicPayloadText = JSON.stringify(publicNewsPayload(payload));
     const response = jsonText(publicPayloadText, 200, {
       "Cache-Control": "no-store, max-age=0",
-      "X-Hadashota-Version": "253.0.0",
+      "X-Hadashota-Version": "253.0.1",
       "X-Hadashota-Shard": shard,
       "X-Hadashota-Force": force ? "1" : "0",
       "X-Koteret-Text-Policy": "source-original-title-v251"
     });
     const sharedSnapshotResponse = jsonText(publicPayloadText, 200, {
       "Cache-Control": "public, max-age=0, s-maxage=25",
-      "X-Hadashota-Version": "253.0.0",
+      "X-Hadashota-Version": "253.0.1",
       "X-Hadashota-Shard": shard,
       "X-Koteret-Text-Policy": "source-original-title-v251"
     });
@@ -2168,7 +2168,7 @@ async function lastGoodOrError(cache, lastGoodKey, shard, reason, currentSources
       return json(payload, 200, {
         "Cache-Control": "no-store",
         "X-Hadashota-Stale": "1",
-        "X-Hadashota-Version": "253.0.0"
+        "X-Hadashota-Version": "253.0.1"
       });
     } catch {
       // A corrupt cache entry should never prevent a proper error response.
@@ -2190,7 +2190,7 @@ async function lastGoodOrError(cache, lastGoodKey, shard, reason, currentSources
   }, 200, {
     "Cache-Control": "no-store",
     "X-Hadashota-Stale": "1",
-    "X-Hadashota-Version": "253.0.0"
+    "X-Hadashota-Version": "253.0.1"
   });
 }
 
@@ -3531,15 +3531,21 @@ async function fetchNscOfficialForEscalation(){
     return {ok:true,url,recent:recent.length,hard,deesc};
   }catch(error){return {ok:false,url,recent:0,hard:0,deesc:0,error:String(error?.message||error)};}
 }
-function scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb){
+function escOfficialCounts(cacheData){
   const now=Date.now(),officialIds=new Set(["tg-idf","tg-homefront","govil-news","iaa-updates"]);const rows=(cacheData?.rows||[]).filter(r=>officialIds.has(r?.sourceId)&&Number.isFinite(Date.parse(r?.publishedAt||0))&&now-Date.parse(r.publishedAt)<=6*3600000);
   const escalation=rows.filter(r=>now>=Date.parse(r.publishedAt)&&escHard(`${r?.title||""} ${r?.summary||""}`)&&ESCALATION_REGION_RX.test(`${r?.title||""} ${r?.summary||""}`));
-  const deesc=rows.filter(r=>escEasing(`${r?.title||""} ${r?.summary||""}`));const active=oref?.ok?(oref.alerts||[]).length:0;
+  const deesc=rows.filter(r=>escEasing(`${r?.title||""} ${r?.summary||""}`));
+  return {count:rows.length,hardCount:escalation.length,easingCount:deesc.length,iranLinked:escalation.some(r=>now-Date.parse(r.publishedAt)<=3600000&&/(?:איראן|איראני|טהרן|משמרות המהפכה|\bIran(?:ian)?\b|Tehran|IRGC)/i.test(r.title||"")&&escHard(r.title||""))};
+}
+function scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb){
+  const localCounts=cacheData?.localCounts||escOfficialCounts(cacheData);
+  const {count,hardCount,easingCount,iranLinked}=localCounts;
+  const active=oref?.ok?(oref.alerts||[]).length:0;
   const directHard=Number(idfWeb?.hard)||0,directDeesc=Number(idfWeb?.deesc)||0,nscHard=Number(nscWeb?.hard)||0,nscDeesc=Number(nscWeb?.deesc)||0;
-  let score=10+Math.min(40,escalation.length*9)+Math.min(16,directHard*4)+Math.min(12,nscHard*4)-Math.min(20,deesc.length*5+directDeesc*3+nscDeesc*3);if(active){const iranLinked=escalation.some(r=>now-Date.parse(r.publishedAt)<=3600000&&/(?:איראן|איראני|טהרן|משמרות המהפכה|\bIran(?:ian)?\b|Tehran|IRGC)/i.test(r.title||"")&&escHard(r.title||""));const alertFloor=iranLinked?Math.min(96,82+active*2):Math.min(62,48+active*2);score=Math.max(score,alertFloor);}
-  const available=!!(oref?.ok||rows.length>0||idfWeb?.ok||nscWeb?.ok);const reason=active?`${active} התרעות פעילות של פיקוד העורף כעת; הזיקה לאיראן נבדקת בנפרד.`:`${oref?.ok?"אין התרעה פעילה ברגע הבדיקה":"נתוני פיקוד העורף אינם זמינים כרגע"} · ${escalation.length} עדכונים רשמיים אזוריים במטמון${idfWeb?.ok?` · צה״ל: ${directHard} אינדיקציות מבצעיות`:""}${nscWeb?.ok?` · מל״ל: ${nscHard} אינדיקציות חריגות`:""}.`;
-  const freshness=[oref?.ok?"פיקוד העורף חי":null,idfWeb?.ok?"אתר צה״ל ישיר":null,nscWeb?.ok?"המל״ל ישיר":null,rows.length?"מקורות רשמיים במטמון":null].filter(Boolean).join(" · ")||"לא זמין";
-  return escSignal("official",score,available,reason,{source:"פיקוד העורף + צה״ל + המל״ל + Gov.il + רשות שדות התעופה",sourceUrl:"https://www.oref.org.il/",freshness,stats:{orefAvailable:!!oref?.ok,activeAlerts:active,officialEscalation:escalation.length,deescalation:deesc.length,idfDirectHard:directHard,idfDirectRecent:Number(idfWeb?.recent)||0,nscHard,nscRecent:Number(nscWeb?.recent)||0}});
+  let score=10+Math.min(40,hardCount*9)+Math.min(16,directHard*4)+Math.min(12,nscHard*4)-Math.min(20,easingCount*5+directDeesc*3+nscDeesc*3);if(active){const alertFloor=iranLinked?Math.min(96,82+active*2):Math.min(62,48+active*2);score=Math.max(score,alertFloor);}
+  const available=!!(oref?.ok||count>0||idfWeb?.ok||nscWeb?.ok);const reason=active?`${active} התרעות פעילות של פיקוד העורף כעת; הזיקה לאיראן נבדקת בנפרד.`:`${oref?.ok?"אין התרעה פעילה ברגע הבדיקה":"נתוני פיקוד העורף אינם זמינים כרגע"} · ${hardCount} עדכונים רשמיים אזוריים במטמון${idfWeb?.ok?` · צה״ל: ${directHard} אינדיקציות מבצעיות`:""}${nscWeb?.ok?` · מל״ל: ${nscHard} אינדיקציות חריגות`:""}.`;
+  const freshness=[oref?.ok?"פיקוד העורף חי":null,idfWeb?.ok?"אתר צה״ל ישיר":null,nscWeb?.ok?"המל״ל ישיר":null,count?"מקורות רשמיים במטמון":null].filter(Boolean).join(" · ")||"לא זמין";
+  return escSignal("official",score,available,reason,{source:"פיקוד העורף + צה״ל + המל״ל + Gov.il + רשות שדות התעופה",sourceUrl:"https://www.oref.org.il/",freshness,stats:{localCounts,orefAvailable:!!oref?.ok,activeAlerts:active,officialEscalation:hardCount,deescalation:easingCount,idfDirectHard:directHard,idfDirectRecent:Number(idfWeb?.recent)||0,nscHard,nscRecent:Number(nscWeb?.recent)||0}});
 }
 function adsbAircraftKey(ac){return String(ac?.hex||ac?.icao||"").replace(/^~/,"").trim().toLowerCase();}
 function validCruiseAircraft(ac){const alt=ac?.alt_baro,altN=Number(alt);if(String(alt).toLowerCase()==="ground")return false;if(Number.isFinite(altN)&&altN<5000)return false;return true;}
@@ -3887,14 +3893,14 @@ async function handleEscalation(request,env,ctx){
     const requestUrl=new URL(request.url),presenceDeviceId=String(requestUrl.searchParams.get("presenceDeviceId")||"").replace(/[^a-zA-Z0-9._:-]/g,"").slice(0,120);
     if(presenceDeviceId&&ctx?.waitUntil)ctx.waitUntil(adminHubCall(env,"/presence",{deviceId:presenceDeviceId,page:"escalation"}).catch(()=>{}));
     const claim=await escalationHubCall(env,"/escalation/claim","POST",{});
-    if(!claim?.claimed&&claim?.public?.latest)return json(claim.public,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});
-    if(!claim?.claimed){const p=await escalationHubCall(env,"/escalation/public");return json(p,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});}
-    const cacheData=await readEscalationNewsCache(request);const orefPromise=fetchOrefForEscalation();const idfWebPromise=fetchIdfOfficialForEscalation();const nscWebPromise=fetchNscOfficialForEscalation();let external=claim.external||null;
+    if(!claim?.claimed&&claim?.public?.latest)return json(claim.public,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.1"});
+    if(!claim?.claimed){const p=await escalationHubCall(env,"/escalation/public");return json(p,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.1"});}
+    const cacheData=claim.newsContext||await readEscalationNewsCache(request);const orefPromise=fetchOrefForEscalation();const idfWebPromise=fetchIdfOfficialForEscalation();const nscWebPromise=fetchNscOfficialForEscalation();let external=claim.external||null;
     if(claim.externalDue||!external){const fresh=await collectExternalEscalationSignals();external=mergeEscalationExternal(claim.external,fresh);}else{external=mergeEscalationExternal(external,null);}
-    const [oref,idfWeb,nscWeb]=await Promise.all([orefPromise,idfWebPromise,nscWebPromise]);const localSignals={news:scoreKoteretNews(cacheData),official:scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb)};
+    const [oref,idfWeb,nscWeb]=await Promise.all([orefPromise,idfWebPromise,nscWebPromise]);const localSignals={news:cacheData.news||scoreKoteretNews(cacheData),official:scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb)};
     const payload={signals:{...localSignals,...(external?.signals||{})},experimental:external?.experimental||{},external,externalUpdatedAt:external?.updatedAt||claim.externalUpdatedAt||null,collectedAt:new Date().toISOString()};
-    const publicData=await escalationHubCall(env,"/escalation/snapshot","POST",payload);return json(publicData,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});
-  }catch(error){console.warn("Escalation refresh failed",error);try{const p=await escalationHubCall(env,"/escalation/public");return json({...p,refreshError:String(error?.message||error)},200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});}catch{return json({ok:false,error:"Escalation index temporarily unavailable"},503,{"Cache-Control":"no-store"});}}
+    const publicData=await escalationHubCall(env,"/escalation/snapshot","POST",payload);return json(publicData,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.1"});
+  }catch(error){console.warn("Escalation refresh failed",error);try{const p=await escalationHubCall(env,"/escalation/public");return json({...p,refreshError:String(error?.message||error)},200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.1"});}catch{return json({ok:false,error:"Escalation index temporarily unavailable"},503,{"Cache-Control":"no-store"});}}
 }
 // Fixed quarter-hour slots. Keep raw family values private and bounded inside
 // the existing storage row. Negative denotes unavailable or expired data.
@@ -4704,7 +4710,7 @@ async function storeBackgroundMonitor(storage,input={},existingSnapshot=undefine
     collectorFailures:input?.collectorFailures&&typeof input.collectorFailures==="object"?input.collectorFailures:{},
     error:String(input?.error||"").slice(0,260),
     at:nowIso,
-    version:"253.0.0"
+    version:"253.0.1"
   };
   // V237: callers that already read the monitor may pass that exact snapshot.
   // This preserves ordering/rank safeguards while avoiding a duplicate Storage read.
@@ -4846,7 +4852,7 @@ async function collectServerPushContext(env,ctx,{refresh=true}={}) {
 }
 async function collectServerPushLead(env,ctx) { return (await collectServerPushContext(env,ctx)).entry; }
 
-async function runBackgroundEscalationFromNews(env,recent=[],orefSnapshot=null) {
+async function runBackgroundEscalationFromNews(env,newsContext,orefSnapshot=null) {
   // Every five minutes the scheduled Worker refreshes the escalation snapshot
   // even when no browser has /escalation open. The rotating six-shard news
   // snapshots are reused from the hot-story monitor. External OSINT is rotated in
@@ -4859,9 +4865,9 @@ async function runBackgroundEscalationFromNews(env,recent=[],orefSnapshot=null) 
     const externalGroup=Math.floor(Date.now()/(5*60*1000))%3;
     const fresh=await collectExternalEscalationSignalGroup(externalGroup);
     external=mergeEscalationExternal(claim.external,fresh);
-    const cacheData={rows:recent,sources:[],freshestAt:new Date().toISOString()};
+    const cacheData=newsContext?.news?newsContext:{rows:(await collectServerRecentNewsContext()).recent};
     const [oref,idfWeb,nscWeb]=await Promise.all([orefSnapshot?.ok?Promise.resolve(orefSnapshot):fetchOrefForEscalation(),fetchIdfOfficialForEscalation(),fetchNscOfficialForEscalation()]);
-    const localSignals={news:scoreKoteretNews(cacheData),official:scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb)};
+    const localSignals={news:cacheData.news||scoreKoteretNews(cacheData),official:scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb)};
     const payload={signals:{...localSignals,...(external?.signals||{})},experimental:external?.experimental||{},external,externalUpdatedAt:external?.updatedAt||claim.externalUpdatedAt||null,collectedAt:new Date().toISOString(),background:true};
     await escalationHubCall(env,"/escalation/snapshot","POST",payload);
   }catch(error){console.warn("V167 scheduled escalation monitor failed",error);}
@@ -4895,7 +4901,7 @@ async function runBackgroundPushMonitor(env, ctx) {
     // This removes six large JSON.parse operations and one large JSON.stringify
     // from the 10ms scheduled Worker, without changing the object PushHub sees.
     const shardJson=[...fresh.entries()].map(([shard,raw])=>`${JSON.stringify(shard)}:${raw}`).join(",");
-    const backgroundBody=`{"shards":{${shardJson}},"collectorFailures":${JSON.stringify(fresh.failures||{})},"generatedAt":${JSON.stringify(new Date().toISOString())},"tickStartedAt":${JSON.stringify(tickStartedAt)},"expectedShards":${ESCALATION_SHARDS.length}}`;
+    const backgroundBody=`{"withEscalation":${minute%5===0},"shards":{${shardJson}},"collectorFailures":${JSON.stringify(fresh.failures||{})},"generatedAt":${JSON.stringify(new Date().toISOString())},"tickStartedAt":${JSON.stringify(tickStartedAt)},"expectedShards":${ESCALATION_SHARDS.length}}`;
     phase="background-news";
     const backgroundResponse=await backgroundDeadline(
       stub.fetch("https://push.internal/background-news",{method:"POST",headers:{"Content-Type":"application/json"},body:backgroundBody}),
@@ -4903,8 +4909,7 @@ async function runBackgroundPushMonitor(env, ctx) {
       "BACKGROUND_NEWS_TIMEOUT"
     );
     if(!backgroundResponse.ok)throw new Error(`BACKGROUND_NEWS_HTTP_${backgroundResponse.status}`);
-    // /background-news performs the /lead decision inside PushHub. Its returned
-    // diagnostic body is not consumed because nothing in the Cron uses it.
+    // On escalation ticks, reuse the newsroom analysis from this response.
 
     // V237: /background-news already persists the COMPLETE monitor state inside
     // PushHub after the lead decision. Do not send a second identical DO request
@@ -4926,7 +4931,7 @@ async function runBackgroundPushMonitor(env, ctx) {
     }catch(error){console.warn("Scheduled OREF push monitor failed",error);}
 
     if(minute%5===0){
-      try{const escalationContext=await collectServerRecentNewsContext();await runBackgroundEscalationFromNews(env,escalationContext.recent,orefSnapshot);}
+      try{const result=await backgroundResponse.json().catch(()=>null);await runBackgroundEscalationFromNews(env,result?.newsContext,orefSnapshot);}
       catch(error){console.warn("Scheduled escalation monitor failed",error);}
     }
   } catch(error) {
@@ -5592,7 +5597,7 @@ async function compactOldAnalyticsDays(storage,now){
   return {scanned:rows.size,deleted:await retentionDeleteBatches(storage,remove),compacted};
 }
 async function runDailyStorageRetentionV248(storage,now=Date.now()){
-  const day=new Date(now).toISOString().slice(0,10),result={day,at:new Date(now).toISOString(),version:"253.0.0",newsArchivePersistent:false};
+  const day=new Date(now).toISOString().slice(0,10),result={day,at:new Date(now).toISOString(),version:"253.0.1",newsArchivePersistent:false};
   const days=(n)=>now-n*86400000;
   result.notifications=await retentionDeletePrefix(storage,"notification:",days(STORAGE_RETENTION_V248.notificationDays));
   result.pushEvents=await retentionDeletePrefix(storage,"push.event:",days(STORAGE_RETENTION_V248.pushEventDays));
@@ -5616,7 +5621,7 @@ async function maybeRunDailyStorageRetentionV248(storage,now=Date.now()){
   const day=d.toISOString().slice(0,10);
   if(String(await storage.get("maintenance.retention.lastDay")||"")===day)return null;
   try{return await runDailyStorageRetentionV248(storage,now);}catch(error){
-    const row={day,at:new Date(now).toISOString(),version:"253.0.0",error:String(error?.message||error).slice(0,260)};
+    const row={day,at:new Date(now).toISOString(),version:"253.0.1",error:String(error?.message||error).slice(0,260)};
     await storage.put("maintenance.retention.lastError",row);return row;
   }
 }
@@ -5651,7 +5656,7 @@ export class PushHub {
     if(url.pathname==="/config"){
       const keys=await ensureVapidKeys(storage);
       const stats=await ensurePushStats(storage);
-      return json({enabled:true,publicKey:keys.publicKey,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},fanout:"paged-alarm",mode:"true-web-push",version:"253.0.0"},200,{"Cache-Control":"no-store"});
+      return json({enabled:true,publicKey:keys.publicKey,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},fanout:"paged-alarm",mode:"true-web-push",version:"253.0.1"},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/subscribe"&&request.method==="POST"){
@@ -5940,7 +5945,7 @@ export class PushHub {
       const presenceRows=[...(await storage.list({prefix:"presence:",limit:5000})).entries()],onlineCutoff=Date.now()-150000;let onlineTotal=0,onlineHome=0,onlineEscalation=0;for(const [key,row] of presenceRows){const seen=Date.parse(row?.lastSeenAt||0);if(Number.isFinite(seen)&&seen>=onlineCutoff){onlineTotal+=1;if(row?.page==="escalation")onlineEscalation+=1;else onlineHome+=1;}else if(Number.isFinite(seen)&&Date.now()-seen>24*3600000)await storage.delete(key);}
       const peakHour=[...hourOfDay].sort((a,b)=>Number(b.views||0)-Number(a.views||0))[0]||{hour:0,views:0};
       const peakDay=[...dayRows].sort((a,b)=>Number(b.views||0)-Number(a.views||0))[0]||null;const todayParts=analyticsJerusalemParts();const today=stripAnalyticsDay(await storage.get(`analytics.day:${todayParts.date}`)||{date:todayParts.date,views:0,pages:{},unique:0,uniqueHome:0,uniqueEscalation:0,devices:{mobile:0,tablet:0,desktop:0},sources:{direct:0,google:0,meta:0,x:0,whatsapp:0,share:0,internal:0,other:0},referrerDomains:{}});
-      return json({ok:true,version:"253.0.0",analytics:{summary,days:dayRows,hours:hourRows,hourOfDay,peakHour,peakDay,today},push:{subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastResult:lastResult||null,activeJob:activeJob||null,latestNotification:latestNotification||null,latestLead:latestLead||null,leadCandidate:leadCandidate||null,lastPushedFingerprint:lastPushedFingerprint||null,backgroundNews:backgroundNews||null,backgroundHeartbeat:backgroundHeartbeat||null,lastDecision:lastDecision||null,history:history.slice(-50).reverse(),adminDevices:{registered:adminDeviceRows.length,pushReady:adminPushReady,activeSessions:activeSessions.length,items:adminDeviceItems},online:{total:onlineTotal,home:onlineHome,escalation:onlineEscalation}},escalation:escalation?{score:escalation.score,level:escalation.level,updatedAt:escalation.updatedAt,delta6h:escalation.delta6h,sourceHealth:escalation.sourceHealth,coverage:escalation.coverage}:null,contacts:{total:Number(contactSummary.total||0),newCount:Number(contactSummary.newCount||0),items:contactRows}},200,{"Cache-Control":"no-store"});
+      return json({ok:true,version:"253.0.1",analytics:{summary,days:dayRows,hours:hourRows,hourOfDay,peakHour,peakDay,today},push:{subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastResult:lastResult||null,activeJob:activeJob||null,latestNotification:latestNotification||null,latestLead:latestLead||null,leadCandidate:leadCandidate||null,lastPushedFingerprint:lastPushedFingerprint||null,backgroundNews:backgroundNews||null,backgroundHeartbeat:backgroundHeartbeat||null,lastDecision:lastDecision||null,history:history.slice(-50).reverse(),adminDevices:{registered:adminDeviceRows.length,pushReady:adminPushReady,activeSessions:activeSessions.length,items:adminDeviceItems},online:{total:onlineTotal,home:onlineHome,escalation:onlineEscalation}},escalation:escalation?{score:escalation.score,level:escalation.level,updatedAt:escalation.updatedAt,delta6h:escalation.delta6h,sourceHealth:escalation.sourceHealth,coverage:escalation.coverage}:null,contacts:{total:Number(contactSummary.total||0),newCount:Number(contactSummary.newCount||0),items:contactRows}},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/admin/contact"&&request.method==="POST"){
@@ -5982,7 +5987,7 @@ export class PushHub {
       const fullDisplay=await storage.get("lead.fullDisplay");
       const displayLatest=await storage.get("lead.displayLatest");
       const displayDiagnostic=fullDisplay?{fingerprint:String(fullDisplay.fingerprint||""),savedAt:fullDisplay.savedAt||null,sources:Number(fullDisplay.uniqueSources||0),reports:Array.isArray(fullDisplay.reports)?fullDisplay.reports.length:0,hasImage:!!String(fullDisplay?.item?.imageUrl||"").trim(),title:String(displayLatest?.title||fullDisplay?.item?.title||""),mode:String(displayLatest?.displayReason||""),pushQualified:displayLatest?.pushQualified===true}:null;
-      return json({enabled:true,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastPushedFingerprint:previous||null,latest:latest||null,leadDisplay:displayDiagnostic,background:background||null,backgroundHeartbeat:heartbeat||null,backgroundMonitor:backgroundMonitor||null,backgroundLastError:backgroundLastError||null,lastDecision:lastDecision||null,fanoutActive:!!activeJob,lastResult:lastResult||null,lastFailureDetails:lastFailureDetails||null,version:"253.0.0"},200,{"Cache-Control":"no-store"});
+      return json({enabled:true,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastPushedFingerprint:previous||null,latest:latest||null,leadDisplay:displayDiagnostic,background:background||null,backgroundHeartbeat:heartbeat||null,backgroundMonitor:backgroundMonitor||null,backgroundLastError:backgroundLastError||null,lastDecision:lastDecision||null,fanoutActive:!!activeJob,lastResult:lastResult||null,lastFailureDetails:lastFailureDetails||null,version:"253.0.1"},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/escalation/summary"&&request.method==="GET"){
@@ -6008,15 +6013,22 @@ export class PushHub {
       const now=Date.now();
       const latestAge=latest?now-Date.parse(latest.updatedAt||0):Infinity;
       const lockAge=lock?now-Date.parse(lock.at||0):Infinity;
-      const needsPublic=!background&&((latest&&latestAge<ESCALATION_PUBLIC_REFRESH_MS)||(lock&&lockAge<ESCALATION_LOCK_MS));
+      // Reserve the scheduled collector's slot so a viewer cannot block the rotation.
+      const phase=now%300000;
+      const ttl=!background&&(phase>=240000||phase<45000)?390000:ESCALATION_PUBLIC_REFRESH_MS;
+      const needsPublic=!background&&((latest&&latestAge<ttl)||(lock&&lockAge<ESCALATION_LOCK_MS));
       const history=needsPublic?escPublicHistory(await storage.get("escalation.history")):[];
       const publicState={ok:!!latest,latest:latest||null,history,experimental:latest?.experimental||{},methodology:{modelVersion:ESCALATION_MODEL_VERSION,weights:ESCALATION_WEIGHTS,refreshSeconds:60,externalRefreshMinutes:15,scoreMeaning:"intensity-not-probability",signalFamilies:Object.keys(ESCALATION_WEIGHTS).length,sourcesConfigured:SOURCES.length+2,corroborationThreshold:60}};
-      if(latest&&Number.isFinite(latestAge)&&latestAge<ESCALATION_PUBLIC_REFRESH_MS)return json({claimed:false,reason:"fresh",public:publicState,external,externalUpdatedAt},200,{"Cache-Control":"no-store"});
-      if(lock&&Number.isFinite(lockAge)&&lockAge<ESCALATION_LOCK_MS)return json({claimed:false,reason:"locked",public:publicState,external,externalUpdatedAt},200,{"Cache-Control":"no-store"});
+      if(latest&&Number.isFinite(latestAge)&&latestAge<ttl)return json({claimed:false,reason:"fresh",public:publicState},200,{"Cache-Control":"no-store"});
+      if(lock&&Number.isFinite(lockAge)&&lockAge<ESCALATION_LOCK_MS)return json({claimed:false,reason:"locked",public:publicState},200,{"Cache-Control":"no-store"});
       const token=crypto.randomUUID();
       await storage.put("escalation.lock",{token,at:new Date().toISOString()});
       const externalAge=externalUpdatedAt?now-Date.parse(externalUpdatedAt):Infinity;
-      return json({claimed:true,token,external:external||null,externalUpdatedAt:externalUpdatedAt||null,externalDue:!external||!Number.isFinite(externalAge)||externalAge>ESCALATION_EXTERNAL_TTL_MS},200,{"Cache-Control":"no-store"});
+      const priorNews=!background&&latest?.signals?.find(s=>s.key==="news");
+      const priorCounts=priorNews&&latest.signals.find(s=>s.key==="official")?.stats?.localCounts;
+      const newsContext=priorNews?.available&&priorCounts&&now-Date.parse(priorNews.checkedAt)<390000
+        ? {news:{...priorNews,score:priorNews.rawSignalScore},localCounts:priorCounts}:null;
+      return json({claimed:true,token,newsContext,external:external||null,externalUpdatedAt:externalUpdatedAt||null,externalDue:!external||!Number.isFinite(externalAge)||externalAge>ESCALATION_EXTERNAL_TTL_MS},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/escalation/snapshot"&&request.method==="POST") {
@@ -6040,10 +6052,10 @@ export class PushHub {
       if(previousMonitor?.state==="running"&&Number.isFinite(previousStarted)&&Date.now()-previousStarted>45000){
         await storage.put("push.backgroundLastError",{
           at:nowIso,tickStartedAt:String(previousMonitor?.tickStartedAt||""),phase:String(previousMonitor?.phase||"unknown"),
-          error:"PREVIOUS_RUN_INCOMPLETE_OR_TIMED_OUT",elapsedMs:Date.now()-previousStarted,version:"253.0.0"
+          error:"PREVIOUS_RUN_INCOMPLETE_OR_TIMED_OUT",elapsedMs:Date.now()-previousStarted,version:"253.0.1"
         });
       }
-      const heartbeat={at:nowIso,tickStartedAt:String(data?.tickStartedAt||""),version:"253.0.0"};
+      const heartbeat={at:nowIso,tickStartedAt:String(data?.tickStartedAt||""),version:"253.0.1"};
       await storage.put("push.backgroundHeartbeat",heartbeat);
       // V248: piggyback bounded housekeeping on the existing heartbeat. The helper
       // is a no-op on 1,439 of 1,440 daily ticks and creates no extra DO request.
@@ -6096,7 +6108,10 @@ export class PushHub {
       }
 
       const cutoff=now-30*60*60*1000;
-      const recent=flattenNewsPayloadRows(payloads).filter((item)=>{
+      // The scheduled collector and the reader may run in different edge locations.
+      // Analyze the already flattened private feed here, never send article text.
+      const rows=flattenNewsPayloadRows(payloads);
+      const recent=rows.filter((item)=>{
         const t=Date.parse(item?.publishedAt||0);
         return Number.isFinite(t)&&t>=cutoff&&t<=now+10*60*1000;
       }).map((item)=>({...item,category:classify(item)})).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
@@ -6191,6 +6206,10 @@ export class PushHub {
         }
       }
       await storeBackgroundMonitor(storage,{state:"complete",phase:"complete",tickStartedAt:String(data?.tickStartedAt||""),elapsedMs:Math.max(0,Date.now()-Date.parse(data?.tickStartedAt||Date.now())),freshShards:storedCount,collectorFailures});
+      if(data.withEscalation===true){
+        const cacheData={rows,freshestAt:payloads.map(p=>p.generatedAt).sort().at(-1)};
+        return json({ok:true,newsContext:{news:scoreKoteretNews(cacheData),localCounts:escOfficialCounts(cacheData)}},200,{"Cache-Control":"no-store"});
+      }
       return json({ok:true,payload,leadResult,...status},200,{"Cache-Control":"no-store"});
     }
 
