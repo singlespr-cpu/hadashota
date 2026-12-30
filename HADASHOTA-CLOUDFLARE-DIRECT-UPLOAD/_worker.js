@@ -249,7 +249,7 @@ export default {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
       return cors(json({ image: null, error: "retired_exact_source_media_only" }, 410, {
         "Cache-Control": "public, max-age=0, s-maxage=86400",
-        "X-Hadashota-Version": "252.0.0"
+        "X-Hadashota-Version": "253.0.0"
       }));
     }
 
@@ -260,7 +260,7 @@ export default {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
       return cors(json({ image: null, error: "retired_rights_policy" }, 410, {
         "Cache-Control": "public, max-age=0, s-maxage=86400",
-        "X-Hadashota-Version": "252.0.0"
+        "X-Hadashota-Version": "253.0.0"
       }));
     }
 
@@ -279,6 +279,11 @@ export default {
     if (url.pathname === "/api/escalation") {
       if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      // A home-page read must never initiate an external refresh.
+      if(url.searchParams.get("summary")==="1"){
+        try{return json(await escalationHubCall(env,"/escalation/summary"),200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});}
+        catch{return json({ok:false,latest:null},503,{"Cache-Control":"no-store"});}
+      }
       return handleEscalation(request, env, ctx);
     }
 
@@ -309,7 +314,7 @@ export default {
         return json({
           ok: sourceStatus.some((item) => item.ok),
           service: "hadashota-news",
-          version: "252.0.0",
+          version: "253.0.0",
           checkedAt,
           shard,
           configuredSources: SOURCES.length,
@@ -324,7 +329,7 @@ export default {
       return json({
         ok: true,
         service: "hadashota-news",
-        version: "252.0.0",
+        version: "253.0.0",
         time: new Date().toISOString(),
         configuredSources: SOURCES.length,
         configuredSiteSources: getShardSources("sites").length,
@@ -1911,7 +1916,7 @@ function publicNewsPayload(payload={}){
     if(cleanText(item?.displayTitle||item?.title))projected.push(item);
     else rejectedMissingTitle++;
   }
-  return {...payload,items:projected,publicProjection:true,rawSourceTextIncluded:false,sourceTitlesPreserved:true,version:"252.0.0",editorialQa:{policy:"v251-source-original",accepted:projected.length,rejectedMissingTitle,externalAiCalls:0,externalMediaLookup:false}};
+  return {...payload,items:projected,publicProjection:true,rawSourceTextIncluded:false,sourceTitlesPreserved:true,version:"253.0.0",editorialQa:{policy:"v251-source-original",accepted:projected.length,rejectedMissingTitle,externalAiCalls:0,externalMediaLookup:false}};
 }
 
 async function handleNewsBundle(request, env, ctx) {
@@ -1936,18 +1941,19 @@ async function handleNewsBundle(request, env, ctx) {
   }));
 
   const missing = NEWS_BUNDLE_SHARDS.filter((_, index) => !payloadTexts[index]);
-  if (missing.length) {
+  // New clients recover just the missing shards. Old clients keep the original contract.
+  if (missing.length && requestUrl.searchParams.get("partial")!=="1") {
     return cors(json({ ok: false, bundleMiss: true, missing }, 503, {
       "Cache-Control": "no-store",
-      "X-Hadashota-Version": "252.0.0"
+      "X-Hadashota-Version": "253.0.0"
     }));
   }
 
   const generatedAt = new Date().toISOString();
-  const bundleText = `{"ok":true,"generatedAt":${JSON.stringify(generatedAt)},"payloads":[${payloadTexts.join(",")}]}`;
+  const bundleText = `{"ok":true,"generatedAt":${JSON.stringify(generatedAt)},"payloads":[${payloadTexts.map(x=>x||"null").join(",")}]}`;
   return cors(jsonText(bundleText, 200, {
     "Cache-Control": "no-store, max-age=0",
-    "X-Hadashota-Version": "252.0.0",
+    "X-Hadashota-Version": "253.0.0",
     "X-Hadashota-Bundle": "HIT"
   }));
 }
@@ -1987,7 +1993,7 @@ async function handleNews(request, env, ctx) {
         if (!cachedText) throw new Error("INVALID_CACHED_NEWS_PAYLOAD");
         return cors(jsonText(cachedText, 200, {
           "Cache-Control": "no-store, max-age=0",
-          "X-Hadashota-Version": "252.0.0",
+          "X-Hadashota-Version": "253.0.0",
           "X-Hadashota-Shard": shard,
           "X-Hadashota-Cache": "HIT"
         }));
@@ -2114,14 +2120,14 @@ async function handleNews(request, env, ctx) {
     const publicPayloadText = JSON.stringify(publicNewsPayload(payload));
     const response = jsonText(publicPayloadText, 200, {
       "Cache-Control": "no-store, max-age=0",
-      "X-Hadashota-Version": "252.0.0",
+      "X-Hadashota-Version": "253.0.0",
       "X-Hadashota-Shard": shard,
       "X-Hadashota-Force": force ? "1" : "0",
       "X-Koteret-Text-Policy": "source-original-title-v251"
     });
     const sharedSnapshotResponse = jsonText(publicPayloadText, 200, {
       "Cache-Control": "public, max-age=0, s-maxage=25",
-      "X-Hadashota-Version": "252.0.0",
+      "X-Hadashota-Version": "253.0.0",
       "X-Hadashota-Shard": shard,
       "X-Koteret-Text-Policy": "source-original-title-v251"
     });
@@ -2162,7 +2168,7 @@ async function lastGoodOrError(cache, lastGoodKey, shard, reason, currentSources
       return json(payload, 200, {
         "Cache-Control": "no-store",
         "X-Hadashota-Stale": "1",
-        "X-Hadashota-Version": "252.0.0"
+        "X-Hadashota-Version": "253.0.0"
       });
     } catch {
       // A corrupt cache entry should never prevent a proper error response.
@@ -2184,7 +2190,7 @@ async function lastGoodOrError(cache, lastGoodKey, shard, reason, currentSources
   }, 200, {
     "Cache-Control": "no-store",
     "X-Hadashota-Stale": "1",
-    "X-Hadashota-Version": "252.0.0"
+    "X-Hadashota-Version": "253.0.0"
   });
 }
 
@@ -3406,7 +3412,7 @@ function cors(response) {
    Calibrated multi-signal OSINT situational-awareness index.
    The score is 0–100 intensity, NOT a probability of war.
    ========================================================= */
-const ESCALATION_MODEL_VERSION = "192.0";
+const ESCALATION_MODEL_VERSION = "253.0";
 const ESCALATION_WEIGHTS = Object.freeze({news:16,intlnews:4,official:14,aviation:16,military:1,notam:6,airrisk:8,oil:8,us:10,maritime:9,nuclear:3,market:3,diplomatic:2});
 const ESCALATION_DOMAIN_WEIGHTS = Object.freeze({news:18,official:18,air:16,posture:14,maritime:16,market:8,nuclear:6,military:4});
 const ESCALATION_LABELS = Object.freeze({news:"מודיעין חדשותי",intlnews:"הצלבת חדשות בינלאומית",official:"פיקוד העורף + רשמי",aviation:"תעופה אזרחית מעל איראן",military:"נוכחות צבאית גלויה",notam:"NOTAM ישראל ומרחב אווירי",airrisk:"אזהרות תעופה אזוריות",oil:"Brent",us:"עמדת ארה״ב",maritime:"הורמוז והמפרץ",nuclear:"איראן והגרעין",market:"שוק חיזוי",diplomatic:"אזהרות בינלאומיות"});
@@ -3456,9 +3462,22 @@ async function readEscalationNewsCache(request){
 function escNewsSourceTrust(row){
   const src=SOURCES.find(s=>s.id===row?.sourceId);if(src?.official)return 1.25;if(src?.verified)return 1;return .58;
 }
+// Qualify action words before counting distinct publishers. A denial is
+// neutral evidence. A broken ceasefire is not a report of de-escalation.
+const ESC_DENIAL=/(?:מכחיש|הכחיש|הכחשה|דיווח שקרי|דיווחים כוזבים|אין (?:כל )?(?:אישור|עדות|ראיה|אינדיקציה)|לא (?:היה|היו|אירע|בוצע|בוצעו|שיגר|תקפ|זוה|נור|נרשמ|התרחש|שוגר)|ללא (?:תקיפ|שיגור|נפגעו מתקני)|\b(?:denies|deny|denied|refutes?|false reports?|unconfirmed|did not|no (?:evidence|reports?|signs?|attack|strike|missile|damage|airspace closure))\b)/i;
+const ESC_BROKEN=/(?:הפרה? (?:של |את )?(?:ההסכם|הפסקת|הסכם)|הופר[ה]?|קרס[ה]?|ביטלה?|סיום|בוטל[ה]?|נכשל[ו]?|\b(?:violat\w*|broken|broke|collaps\w*|breach\w*|failed|ended)\b)/i;
+function escHard(text){
+  if(!ESCALATION_HARD_RX.test(text))return false;
+  if(!ESC_DENIAL.test(text))return true;
+  return text.split(/[.!?;]|(?:אבל|אולם|עם זאת|אך |\bbut\b)/i).some(part=>ESCALATION_HARD_RX.test(part)&&!ESC_DENIAL.test(part));
+}
+function escEasing(text){
+  return ESCALATION_DEESC_RX.test(text)&&!ESC_BROKEN.test(text)&&!ESC_DENIAL.test(text);
+}
 function scoreKoteretNews(cacheData){
   const now=Date.now(),windowMs=12*3600000,contextMs=48*3600000,twoHours=2*3600000;
   const allRows=(cacheData?.rows||[]).filter(r=>{const t=Date.parse(r?.publishedAt||0);return Number.isFinite(t)&&now-t>=-600000&&now-t<=contextMs;});
+  if(!allRows.length)return escSignal("news",0,false,"אין דיווחים עדכניים במטמון לבדיקה.",{freshness:"לא זמין"});
   const rows=allRows.filter(r=>now-Date.parse(r?.publishedAt||0)<=windowMs);
   // V194: immediate news momentum is measured over 12h, while a separate 48h
   // conflict-context memory prevents a sustained verified crisis from becoming
@@ -3469,14 +3488,14 @@ function scoreKoteretNews(cacheData){
   for(const r of relevant){
     const text=`${r?.title||""} ${r?.summary||r?.description||""}`,title=String(r?.title||"");
     const age=Math.max(0,now-Date.parse(r?.publishedAt||now)),decay=Math.pow(.5,age/(6*3600000)),trust=escNewsSourceTrust(r),base=trust*decay;
-    const hard=ESCALATION_HARD_RX.test(text),soft=ESCALATION_SOFT_RX.test(text),deesc=ESCALATION_DEESC_RX.test(text),boiler=ESCALATION_NEWS_BOILERPLATE_RX.test(title)&&!/(?:strike|attack|missile|תקיפ|טיל|שיגור|blockade|סגר ימי)/i.test(title);
+    const hard=escHard(text),soft=ESCALATION_SOFT_RX.test(text),deesc=escEasing(text),boiler=ESCALATION_NEWS_BOILERPLATE_RX.test(title)&&!/(?:strike|attack|missile|תקיפ|טיל|שיגור|blockade|סגר ימי)/i.test(title);
     let alertWeight=hard?(deesc ? .36 : 1):(soft?(deesc ? .18 : .38):0);if(boiler)alertWeight=Math.min(alertWeight,.18);
     weightedDenom+=base;weightedAlerts+=base*alertWeight;if(deesc)weightedDeesc+=base;
-    if(age<=twoHours)currentWeight+=base;else olderWeight+=base;
+    if(!ESC_DENIAL.test(text)||hard){if(age<=twoHours)currentWeight+=base;else olderWeight+=base;}
     if(hard&&!deesc){const pub=String(r.publisher||r.sourceId||"");if(pub)hardPublishers.add(pub);const src=SOURCES.find(s=>s.id===r?.sourceId);if(pub&&(src?.verified||src?.official))trustedHard.add(pub);}
   }
   const contextTrusted=new Set(),contextHard=new Set();let contextDeesc=0;
-  for(const r of contextRelevant){const text=`${r?.title||""} ${r?.summary||r?.description||""}`,hard=ESCALATION_HARD_RX.test(text),deesc=ESCALATION_DEESC_RX.test(text);if(deesc)contextDeesc++;if(!hard||deesc)continue;const pub=String(r.publisher||r.sourceId||"");if(pub)contextHard.add(pub);const src=SOURCES.find(s=>s.id===r?.sourceId);if(pub&&(src?.verified||src?.official))contextTrusted.add(pub);}
+  for(const r of contextRelevant){const text=`${r?.title||""} ${r?.summary||r?.description||""}`,hard=escHard(text),deesc=escEasing(text);if(deesc)contextDeesc++;if(!hard||deesc)continue;const pub=String(r.publisher||r.sourceId||"");if(pub)contextHard.add(pub);const src=SOURCES.find(s=>s.id===r?.sourceId);if(pub&&(src?.verified||src?.official))contextTrusted.add(pub);}
   const ratio=weightedDenom?weightedAlerts/weightedDenom:0,deRatio=weightedDenom?weightedDeesc/weightedDenom:0;
   const olderPer2h=olderWeight/5,velocity=olderPer2h>.35?currentWeight/olderPer2h:(currentWeight>=2.2?2:1);
   let score=5+Math.pow(Math.min(1,ratio),1.5)*72+Math.min(10,Math.max(0,velocity-1)*6)+Math.min(8,Math.max(0,hardPublishers.size-1)*2)-deRatio*18;
@@ -3497,7 +3516,7 @@ async function fetchIdfOfficialForEscalation(){
   try{
     const html=await escFetch(url,{timeout:5500,cf:{cacheEverything:true,cacheTtl:120}});
     const recent=extractRecentDatedSnippets(html,10).filter(x=>/(?:Iran|Iranian|Israel|missile|UAV|strike|attack|Home Front|Lebanon|Hezbollah|Syria|Yemen|Houthi)/i.test(x.snippet));
-    const hard=recent.filter(x=>/(?:strike|attack|missile|UAV|combat|intercept|launch|operation|deploy|readiness)/i.test(x.snippet)).length;
+    const hard=recent.filter(x=>!ESC_DENIAL.test(x.snippet)&&/(?:strike|attack|missile|UAV|combat|intercept|launch|operation|deploy|readiness)/i.test(x.snippet)).length;
     const deesc=recent.filter(x=>/(?:ceasefire|truce|agreement|de-escalat|talks)/i.test(x.snippet)).length;
     return {ok:true,url,recent:recent.length,hard,deesc};
   }catch(error){return {ok:false,url,recent:0,hard:0,deesc:0,error:String(error?.message||error)};}
@@ -3507,20 +3526,20 @@ async function fetchNscOfficialForEscalation(){
   try{
     const html=await escFetch(url,{timeout:6000,cf:{cacheEverything:true,cacheTtl:180}});
     const recent=extractRecentDatedSnippets(html,14).filter(x=>/(?:איראן|איראני|טיסות|תעופה|ביטחון|הסלמה|מלחמה|תקיפה|חירום|אזהרת מסע|Iran|flight|security|escalat|strike)/i.test(x.snippet));
-    const hard=recent.filter(x=>ESCALATION_HARD_RX.test(x.snippet)||/(?:סגירת|נסגר|להימנע|רמה 4|פינוי|עזיבה|departure|leave|withdrawn)/i.test(x.snippet)).length;
-    const deesc=recent.filter(x=>ESCALATION_DEESC_RX.test(x.snippet)).length;
+    const hard=recent.filter(x=>escHard(x.snippet)||/(?:סגירת|נסגר|להימנע|רמה 4|פינוי|עזיבה|departure|leave|withdrawn)/i.test(x.snippet)).length;
+    const deesc=recent.filter(x=>escEasing(x.snippet)).length;
     return {ok:true,url,recent:recent.length,hard,deesc};
   }catch(error){return {ok:false,url,recent:0,hard:0,deesc:0,error:String(error?.message||error)};}
 }
 function scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb){
   const now=Date.now(),officialIds=new Set(["tg-idf","tg-homefront","govil-news","iaa-updates"]);const rows=(cacheData?.rows||[]).filter(r=>officialIds.has(r?.sourceId)&&Number.isFinite(Date.parse(r?.publishedAt||0))&&now-Date.parse(r.publishedAt)<=6*3600000);
-  const escalation=rows.filter(r=>ESCALATION_HARD_RX.test(`${r?.title||""} ${r?.summary||""}`)&&ESCALATION_REGION_RX.test(`${r?.title||""} ${r?.summary||""}`));
-  const deesc=rows.filter(r=>ESCALATION_DEESC_RX.test(`${r?.title||""} ${r?.summary||""}`));const active=(oref?.alerts||[]).length;
+  const escalation=rows.filter(r=>now>=Date.parse(r.publishedAt)&&escHard(`${r?.title||""} ${r?.summary||""}`)&&ESCALATION_REGION_RX.test(`${r?.title||""} ${r?.summary||""}`));
+  const deesc=rows.filter(r=>escEasing(`${r?.title||""} ${r?.summary||""}`));const active=oref?.ok?(oref.alerts||[]).length:0;
   const directHard=Number(idfWeb?.hard)||0,directDeesc=Number(idfWeb?.deesc)||0,nscHard=Number(nscWeb?.hard)||0,nscDeesc=Number(nscWeb?.deesc)||0;
-  let score=10+Math.min(40,escalation.length*9)+Math.min(16,directHard*4)+Math.min(12,nscHard*4)-Math.min(20,deesc.length*5+directDeesc*3+nscDeesc*3);if(active){const iranLinked=escalation.length||directHard||nscHard;const alertFloor=iranLinked?Math.min(96,82+active*2):Math.min(62,48+active*2);score=Math.max(score,alertFloor);}
-  const available=oref?.ok||rows.length>0||idfWeb?.ok||nscWeb?.ok;const reason=active?`${active} התרעות פעילות של פיקוד העורף כעת; בנוסף נבדקו עדכוני צה״ל, המל״ל, ממשלה ורשות שדות התעופה.`:`אין התרעה פעילה ברגע הבדיקה; ${escalation.length} עדכונים רשמיים אזוריים במטמון${idfWeb?.ok?` · צה״ל: ${directHard} אינדיקציות מבצעיות`:""}${nscWeb?.ok?` · מל״ל: ${nscHard} אינדיקציות חריגות`:""}.`;
+  let score=10+Math.min(40,escalation.length*9)+Math.min(16,directHard*4)+Math.min(12,nscHard*4)-Math.min(20,deesc.length*5+directDeesc*3+nscDeesc*3);if(active){const iranLinked=escalation.some(r=>now-Date.parse(r.publishedAt)<=3600000&&/(?:איראן|איראני|טהרן|משמרות המהפכה|\bIran(?:ian)?\b|Tehran|IRGC)/i.test(r.title||"")&&escHard(r.title||""));const alertFloor=iranLinked?Math.min(96,82+active*2):Math.min(62,48+active*2);score=Math.max(score,alertFloor);}
+  const available=!!(oref?.ok||rows.length>0||idfWeb?.ok||nscWeb?.ok);const reason=active?`${active} התרעות פעילות של פיקוד העורף כעת; הזיקה לאיראן נבדקת בנפרד.`:`${oref?.ok?"אין התרעה פעילה ברגע הבדיקה":"נתוני פיקוד העורף אינם זמינים כרגע"} · ${escalation.length} עדכונים רשמיים אזוריים במטמון${idfWeb?.ok?` · צה״ל: ${directHard} אינדיקציות מבצעיות`:""}${nscWeb?.ok?` · מל״ל: ${nscHard} אינדיקציות חריגות`:""}.`;
   const freshness=[oref?.ok?"פיקוד העורף חי":null,idfWeb?.ok?"אתר צה״ל ישיר":null,nscWeb?.ok?"המל״ל ישיר":null,rows.length?"מקורות רשמיים במטמון":null].filter(Boolean).join(" · ")||"לא זמין";
-  return escSignal("official",score,available,reason,{source:"פיקוד העורף + צה״ל + המל״ל + Gov.il + רשות שדות התעופה",sourceUrl:"https://www.oref.org.il/",freshness,stats:{activeAlerts:active,officialEscalation:escalation.length,deescalation:deesc.length,idfDirectHard:directHard,idfDirectRecent:Number(idfWeb?.recent)||0,nscHard,nscRecent:Number(nscWeb?.recent)||0}});
+  return escSignal("official",score,available,reason,{source:"פיקוד העורף + צה״ל + המל״ל + Gov.il + רשות שדות התעופה",sourceUrl:"https://www.oref.org.il/",freshness,stats:{orefAvailable:!!oref?.ok,activeAlerts:active,officialEscalation:escalation.length,deescalation:deesc.length,idfDirectHard:directHard,idfDirectRecent:Number(idfWeb?.recent)||0,nscHard,nscRecent:Number(nscWeb?.recent)||0}});
 }
 function adsbAircraftKey(ac){return String(ac?.hex||ac?.icao||"").replace(/^~/,"").trim().toLowerCase();}
 function validCruiseAircraft(ac){const alt=ac?.alt_baro,altN=Number(alt);if(String(alt).toLowerCase()==="ground")return false;if(Number.isFinite(altN)&&altN<5000)return false;return true;}
@@ -3609,17 +3628,6 @@ function mergeAirRiskWithFaa(base,faa){
   if(base?.available===false)return escSignal("airrisk",faa.recent?24:10,true,`EASA לא זמין ברענון זה; FAA מציגה מגבלות/אזהרות פעילות למרחבים אזוריים${faa.recent?" והעמוד עודכן ב־14 הימים האחרונים":""}.`,{source:"FAA Prohibitions & Restrictions",sourceUrl:faa.url,freshness:faa.recent?"FAA עודכן לאחרונה":"FAA זמין",stats:{faaRelevant:faa.relevant,faaRecent:faa.recent}});
   return {...base,score:escClamp(Number(base.score||0)+bonus),source:`${base.source||"EASA"} + FAA`,reason:`${base.reason} FAA משמשת מקור הצלבה נוסף למגבלות טיסה; ${faa.recent?"עמוד המגבלות עודכן לאחרונה ולכן נוסף חיזוק מתון.":"לא זוהה עדכון FAA חדש מספיק כדי לשנות את הציון."}`,stats:{...(base.stats||{}),faaRelevant:faa.relevant,faaRecent:faa.recent}};
 }
-function extractRecentDualNumericDateSnippets(text,days=30){
-  const clean=normalizeSpace(stripHtml(text)),hits=[];let m;const rx=/(\d{1,2})\/(\d{1,2})\/(20\d{2})/g;
-  while((m=rx.exec(clean))&&hits.length<120){
-    const a=Number(m[1]),b=Number(m[2]),y=Number(m[3]),candidates=[];
-    if(a>=1&&a<=12&&b>=1&&b<=31)candidates.push(Date.UTC(y,a-1,b,12));
-    if(b>=1&&b<=12&&a>=1&&a<=31)candidates.push(Date.UTC(y,b-1,a,12));
-    const recent=candidates.some(ts=>{const age=Date.now()-ts;return Number.isFinite(ts)&&age>=-86400000&&age<=days*86400000;});
-    if(recent)hits.push({date:Math.max(...candidates),snippet:clean.slice(Math.max(0,m.index-100),Math.min(clean.length,m.index+550))});
-  }
-  return hits;
-}
 async function fetchGulfAviationCorroboration(){
   // V252: two official Gulf aviation authorities only. This is a corroborator,
   // not a standalone domain. Pages are edge-cached for 30 minutes so the
@@ -3632,14 +3640,15 @@ async function fetchGulfAviationCorroboration(){
   let reached=0,risk=0,relief=0;const notes=[];
   settled.forEach((res,i)=>{
     if(res.status!=="fulfilled")return;reached++;
-    const label=sources[i][0],raw=String(res.value||""),recent=[...extractRecentDatedSnippets(raw,30),...extractRecentDualNumericDateSnippets(raw,30)];
+    const label=sources[i][0],raw=String(res.value||""),recent=extractRecentDatedSnippets(raw,30,true);
     let localRisk=0,localRelief=0;
     for(const row of recent){
       const x=row.snippet;
+      if(ESC_DENIAL.test(x)||/inaccurate|resumption|reopening|return to normal/i.test(x)){if(!ESC_DENIAL.test(x))localRelief++;continue;}
       if(/(?:airspace closure|closure of.{0,50}airspace|suspension of flight operations|temporary suspension|precautionary closure|heightened regional tensions|Iranian attacks|conflict zones|operational risks|missile launches|airspace restrictions)/i.test(x))localRisk++;
       if(/(?:return to normal|full resumption|resumption of operations|reopening|partial reopening|full operational control|lifting of temporary precautionary measures|information.{0,60}closure.{0,60}inaccurate)/i.test(x))localRelief++;
     }
-    risk+=Math.min(3,localRisk);relief+=Math.min(3,localRelief);
+    risk+=Number(localRisk>0);relief+=Number(localRelief>0);
     if(localRisk||localRelief)notes.push(`${label}: ${localRisk} אינדיקציות סיכון / ${localRelief} אינדיקציות חזרה לשגרה`);
   });
   if(!reached)return {ok:false,score:0,risk:0,relief:0,reached:0,reason:"רשויות התעופה במפרץ אינן זמינות כרגע."};
@@ -3673,19 +3682,20 @@ async function fetchInternationalIranNewsSignal(){
     Promise.allSettled([escFetch(iranSource.url,{timeout:6000,headers:{Accept:"application/rss+xml,application/xml,text/xml,*/*"},cf:{cacheEverything:true,cacheTtl:900}})])
   ]);
   const now=Date.now(),items=[];let reached=0;
-  independentSettled.forEach((res,i)=>{if(res.status!=="fulfilled")return;reached++;try{items.push(...parseRss(String(res.value||""),sources[i]));}catch{}});
+  independentSettled.forEach((res,i)=>{if(res.status!=="fulfilled")return;try{const rows=parseRss(String(res.value||""),sources[i]);if(rows.length){items.push(...rows);reached++;}}catch{}});
   const iranItems=[];let iranReached=0;
-  iranSettled.forEach(res=>{if(res.status!=="fulfilled")return;iranReached++;try{iranItems.push(...parseRss(String(res.value||""),iranSource));}catch{}});
+  iranSettled.forEach(res=>{if(res.status!=="fulfilled")return;try{const rows=parseRss(String(res.value||""),iranSource);if(rows.length){iranItems.push(...rows);iranReached++;}}catch{}});
+  if(!items.some(r=>Math.abs(now-Date.parse(r.publishedAt))<=24*3600000))reached=0;
   if(!reached)return escSignal("intlnews",0,false,"BBC, Al Jazeera ו-DW אינם זמינים כרגע להצלבת חדשות בינלאומית.",{source:"BBC + Al Jazeera + DW",sourceUrl:sources[0].home,freshness:"לא זמין",stats:{independentReached:0,iranCrossCheckReached:iranReached}});
   const relevant=items.filter(r=>{const t=Date.parse(r?.publishedAt||0),text=`${r?.title||""} ${r?.preview||""}`;return Number.isFinite(t)&&now-t>=-600000&&now-t<=24*3600000&&ESCALATION_CORE_RX.test(text);});
   const iranRelevant=iranItems.filter(r=>{const t=Date.parse(r?.publishedAt||0),text=`${r?.title||""} ${r?.preview||""}`;return Number.isFinite(t)&&now-t>=-600000&&now-t<=24*3600000&&ESCALATION_CORE_RX.test(text);});
-  let denom=0,alerts=0,deescWeight=0,recentHard=0;const hardSources=new Set();
-  for(const r of relevant){const text=`${r?.title||""} ${r?.preview||""}`,age=Math.max(0,now-Date.parse(r.publishedAt||now)),base=Math.pow(.5,age/(8*3600000));const hard=ESCALATION_HARD_RX.test(text),soft=ESCALATION_SOFT_RX.test(text),deesc=ESCALATION_DEESC_RX.test(text),boiler=ESCALATION_NEWS_BOILERPLATE_RX.test(String(r?.title||""));let a=hard?(deesc ? .35 : 1):(soft?(deesc ? .15 : .35):0);if(boiler)a=Math.min(a,.15);denom+=base;alerts+=base*a;if(deesc)deescWeight+=base;if(hard&&!deesc){hardSources.add(r.publisher||r.sourceId);if(age<=4*3600000)recentHard++;}}
-  const iranHard=iranRelevant.filter(r=>ESCALATION_HARD_RX.test(`${r?.title||""} ${r?.preview||""}`)&&!ESCALATION_DEESC_RX.test(`${r?.title||""} ${r?.preview||""}`)).length;
-  const iranDeesc=iranRelevant.filter(r=>ESCALATION_DEESC_RX.test(`${r?.title||""} ${r?.preview||""}`)).length;
+  let denom=0,alerts=0,deescWeight=0,recentHard=0;const hardSources=new Set(),recentPublishers=new Set();
+  for(const r of relevant){const text=`${r?.title||""} ${r?.preview||""}`,age=Math.max(0,now-Date.parse(r.publishedAt||now)),base=Math.pow(.5,age/(8*3600000));const hard=escHard(text),soft=ESCALATION_SOFT_RX.test(text),deesc=escEasing(text),boiler=ESCALATION_NEWS_BOILERPLATE_RX.test(String(r?.title||""));let a=hard?(deesc ? .35 : 1):(soft?(deesc ? .15 : .35):0);if(boiler)a=Math.min(a,.15);denom+=base;alerts+=base*a;if(deesc)deescWeight+=base;if(hard&&!deesc){hardSources.add(r.publisher||r.sourceId);if(age<=4*3600000){recentHard++;recentPublishers.add(r.publisher||r.sourceId);}}}
+  const iranHard=iranRelevant.filter(r=>escHard(`${r?.title||""} ${r?.preview||""}`)&&!escEasing(`${r?.title||""} ${r?.preview||""}`)).length;
+  const iranDeesc=iranRelevant.filter(r=>escEasing(`${r?.title||""} ${r?.preview||""}`)).length;
   const ratio=denom?alerts/denom:0,deRatio=denom?deescWeight/denom:0;let score=5+Math.pow(Math.min(1,ratio),1.55)*76+Math.min(8,hardSources.size*4)+Math.min(8,recentHard*2)-deRatio*18;
   if(relevant.length<3)score=Math.min(score,35);if(hardSources.size<2)score=Math.min(score,58);
-  let iranDelta=0;if(hardSources.size>=2&&recentHard>=2){if(iranHard>=2)iranDelta=4;else if(iranHard===1)iranDelta=2;if(iranDeesc>=2&&deRatio>.15)iranDelta=Math.min(iranDelta,-2);}
+  let iranDelta=0;if(recentPublishers.size>=2){if(iranHard>=2)iranDelta=4;else if(iranHard===1)iranDelta=2;if(iranDeesc>=2&&deRatio>.15)iranDelta=Math.min(iranDelta,-2);}
   score=escClamp(Math.round(score+iranDelta));
   const reason=relevant.length?`BBC, Al Jazeera ו-DW: ${relevant.length} פריטים ממוקדי איראן ב־24 שעות; ${hardSources.size} מערכות חדשות בינלאומיות עם דיווחי הסלמה; ${recentHard} דיווחים קשים בארבע השעות האחרונות.${iranReached?` IRNA משמשת הצלבה בלבד: ${iranHard} מסלים / ${iranDeesc} מרגיע${iranDelta?` (${iranDelta>0?"+":""}${iranDelta} נק׳ לאחר אימות עצמאי)`:" (ללא השפעה עצמאית)"}.`:""}`:"המקורות הבינלאומיים זמינים, אך לא אותרה מסה חדשה וממוקדת איראן ב־24 השעות האחרונות.";
   return escSignal("intlnews",score,true,reason,{source:"BBC World + Al Jazeera English + DW · IRNA cross-check",sourceUrl:sources[0].home,freshness:`${reached}/3 פידים עצמאיים${iranReached?" · IRNA זמין להצלבה":""}`,stats:{reached,independentReached:reached,iranCrossCheckReached:iranReached,relevant:relevant.length,hardSources:hardSources.size,recentHard,iranRelevant:iranRelevant.length,iranHard,iranDeesc,iranDelta,alertRatio:Number(ratio.toFixed(3)),deescalationRatio:Number(deRatio.toFixed(3))}});
@@ -3726,7 +3736,7 @@ async function fetchOilSignal(){
 }
 const ESC_MONTHS="January|February|March|April|May|June|July|August|September|October|November|December";
 const ESC_MONTHS_SHORT="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
-function extractRecentDatedSnippets(text,days=10){
+function extractRecentDatedSnippets(text,days=10,gulf=false){
   const clean=normalizeSpace(stripHtml(text)),hits=[];
   const patterns=[
     {rx:new RegExp("("+ESC_MONTHS+")\\s+(\\d{1,2}),\\s+(20\\d{2})","gi"),date:m=>`${m[1]} ${m[2]}, ${m[3]} UTC`},
@@ -3735,7 +3745,9 @@ function extractRecentDatedSnippets(text,days=10){
     {rx:new RegExp("("+ESC_MONTHS_SHORT+")\\s+(\\d{1,2}),?\\s+(20\\d{2})","gi"),date:m=>`${m[1]} ${m[2]}, ${m[3]} UTC`},
     {rx:/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/g,date:m=>`${String(m[3]).length===2?`20${m[3]}`:m[3]}-${String(m[2]).padStart(2,"0")}-${String(m[1]).padStart(2,"0")}T12:00:00Z`}
   ];
-  for(const entry of patterns){let m;while((m=entry.rx.exec(clean))&&hits.length<160){const date=Date.parse(entry.date(m));if(!Number.isFinite(date))continue;const age=Date.now()-date;if(age<=days*86400000&&age>=-86400000)hits.push({date,snippet:clean.slice(Math.max(0,m.index-80),Math.min(clean.length,m.index+500))});}}
+  for(const entry of patterns){let m;while((m=entry.rx.exec(clean))&&hits.length<160){let date=Date.parse(entry.date(m));
+    // Gulf feeds use DD/MM. Accept MM/DD only if DD/MM is impossible.
+    if(gulf&&m[0].includes("/")&&Number(m[2])>12&&Number(m[1])<=12&&Number(m[2])<=31)date=Date.UTC(Number(m[3]),Number(m[1])-1,Number(m[2]),12);if(!Number.isFinite(date))continue;const age=Date.now()-date;if(age<=days*86400000&&age>=-86400000)hits.push({date,snippet:clean.slice(Math.max(0,m.index-80),Math.min(clean.length,m.index+500))});}}
   return hits.sort((a,b)=>b.date-a.date);
 }
 async function fetchUSPostureSignal(){
@@ -3762,7 +3774,7 @@ async function fetchUSPostureSignal(){
   return escSignal("us",score,true,notes.length?notes.join(" · "):"לא אותר שינוי חריג בעמדה הפומבית במקורות האמריקאיים שנבדקו.",{source:"CENTCOM + DoD + State Dept + White House",sourceUrl:sources[0][1],freshness:`${reached}/5 מקורות הגיעו`,stats:{escalationMentions:escN,severeMentions:severe,persistentWarnings:persistent,deescalationMentions:deN,reached}});
 }
 async function fetchMaritimeSignal(){
-  const urls={ukmto:"https://www.ukmto.org/recent-incidents",home:"https://www.ukmto.org/",jmic:"https://www.ukmto.org/partner-products/jmic-products/jmic-advisories/2026",advisories:"https://www.maritime.dot.gov/msci-advisories",alerts:"https://www.maritime.dot.gov/msci-alerts"};
+  const urls={ukmto:"https://www.ukmto.org/recent-incidents",home:"https://www.ukmto.org/",jmic:"https://www.ukmto.org/partner-products/jmic-products/jmic-advisories/"+new Date().getUTCFullYear(),advisories:"https://www.maritime.dot.gov/msci-advisories",alerts:"https://www.maritime.dot.gov/msci-alerts"};
   const [u,h,j,m,a]=await Promise.allSettled([escFetch(urls.ukmto,{timeout:6500}),escFetch(urls.home,{timeout:6500}),escFetch(urls.jmic,{timeout:6500}),escFetch(urls.advisories,{timeout:6500}),escFetch(urls.alerts,{timeout:6500})]);
   if([u,h,j,m,a].every(x=>x.status!=="fulfilled"))return escSignal("maritime",0,false,"מקורות UKMTO/JMIC ו-MARAD אינם זמינים כרגע.",{source:"UKMTO/JMIC + U.S. MARAD",sourceUrl:urls.ukmto,freshness:"לא זמין"});
   const ukTexts=[u,h,j].filter(x=>x.status==="fulfilled").map(x=>String(x.value||""));
@@ -3777,13 +3789,13 @@ async function fetchMaritimeSignal(){
   let advisory=0,alert=0;if(m.status==="fulfilled"){const active=normalizeSpace(stripHtml(m.value)).split(/Cancelled Advisories/i)[0];if(/Persian Gulf|Strait of Hormuz|Gulf of Oman/i.test(active)&&/Iran/i.test(active))advisory=1;}if(a.status==="fulfilled"){const active=normalizeSpace(stripHtml(a.value)).split(/Cancelled Alerts/i)[0];if(/Persian Gulf|Strait of Hormuz|Gulf of Oman|Iran/i.test(active)&&!/no active alerts at this time/i.test(active))alert=1;}
   const attackPoints=attackDays?32+Math.min(36,(attackDays-1)*18):0;
   let score=8+attackPoints+Math.min(14,suspicious*5)+(severeLevel?18:0)+(reducedTraffic?8:0)+(blockade?8:0)+(advisory?12:0)+(alert?25:0);score=escClamp(Math.min(95,score));
-  const reason=`UKMTO/JMIC: ${focus.length} אירועים רלוונטיים ב־14 ימים (${attackDays} ימי תקיפה מאומתים/מדווחים, ${suspicious} אינדיקציות חשודות)${severeLevel?" · רמת איום SEVERE":""}${reducedTraffic?" · תנועת הורמוז מצומצמת":""}${blockade?" · פעילות אכיפה/חסימה ימית":""}. MARAD: ${advisory?"אזהרה פעילה רלוונטית":"ללא אזהרה פעילה רלוונטית שזוהתה"}${alert?" + התרעת חירום פעילה":""}.`;
-  return escSignal("maritime",score,true,reason,{source:"UKMTO/JMIC + U.S. MARAD",sourceUrl:urls.ukmto,freshness:`${ukTexts.length}/3 מקורות UKMTO/JMIC · ${[m,a].filter(x=>x.status==="fulfilled").length}/2 MARAD`,stats:{regionalIncidents:focus.length,attackDays,suspicious,severeLevel,reducedTraffic,blockade,maradAdvisory:advisory,maradAlert:alert}});
+  const reason=`UKMTO/JMIC: ${focus.length} אירועים רלוונטיים ב־14 ימים (${attackDays} ימי תקיפה מאומתים/מדווחים, ${suspicious} אינדיקציות חשודות)${severeLevel?" · רמת איום SEVERE":""}${reducedTraffic?" · תנועת הורמוז מצומצמת":""}${blockade?" · פעילות אכיפה/חסימה ימית":""}. MARAD: ${m.status!=="fulfilled"?"נתוני אזהרות לא זמינים":advisory?"אזהרה פעילה רלוונטית":"ללא אזהרה פעילה רלוונטית שזוהתה"}${a.status!=="fulfilled"?" · נתוני התרעות לא זמינים":alert?" + התרעת חירום פעילה":""}.`;
+  return escSignal("maritime",score,true,reason,{source:"UKMTO/JMIC + U.S. MARAD",sourceUrl:urls.ukmto,freshness:`${ukTexts.length}/3 מקורות UKMTO/JMIC · ${[m,a].filter(x=>x.status==="fulfilled").length}/2 MARAD`,stats:{reached:ukTexts.length+Number(m.status==="fulfilled")+Number(a.status==="fulfilled"),regionalIncidents:focus.length,attackDays,suspicious,severeLevel,reducedTraffic,blockade,maradAdvisory:advisory,maradAlert:alert}});
 }
 async function fetchNuclearSignal(){
   const urls=["https://www-news.iaea.org/EventList.aspx","https://www.iaea.org/newscenter/focus/iran"];
   const results=await Promise.allSettled(urls.map(u=>escFetch(u,{timeout:6500})));const texts=results.filter(x=>x.status==="fulfilled").map(x=>x.value);if(!texts.length)return escSignal("nuclear",0,false,"מקורות IAEA אינם זמינים כרגע.",{source:"IAEA",sourceUrl:urls[0],freshness:"לא זמין"});
-  const snippets=[];for(const text of texts)snippets.push(...extractRecentDatedSnippets(text,21));const iran=snippets.filter(x=>/Iran|Iranian|Bushehr|Esfahan|Natanz|Fordow/i.test(x.snippet));const incidents=iran.filter(x=>/(?:attack|strike|projectile|missile|damage|explosion|nuclear power plant|nuclear facilit)/i.test(x.snippet)).length;const concern=iran.filter(x=>/(?:safeguard|verification|inspection|enrichment|uranium|cooperation|concern)/i.test(x.snippet)).length;let score=8+Math.min(66,incidents*24)+Math.min(20,concern*5);if(!iran.length)score=8;score=escClamp(score);const reason=iran.length?`IAEA: ${iran.length} עדכונים רלוונטיים לאיראן ב־21 הימים האחרונים, מהם ${incidents} אירועי תקיפה/פגיעה ו־${concern} אזכורי גרעין/פיקוח משמעותיים.`:"לא נמצא בפרסומי IAEA שנקראו עדכון חדש ורלוונטי לאיראן בחלון 21 הימים.";return escSignal("nuclear",score,true,reason,{source:"IAEA",sourceUrl:urls[0],freshness:`${texts.length}/2 מקורות IAEA`,stats:{recentIran:iran.length,incidents,concern}});
+  const snippets=[];for(const text of texts)snippets.push(...extractRecentDatedSnippets(text,21));const iran=snippets.filter(x=>/Iran|Iranian|Bushehr|Esfahan|Natanz|Fordow/i.test(x.snippet));const incidents=iran.filter(x=>!ESC_DENIAL.test(x.snippet)&&/(?:attack|strike|projectile|missile|damage|explosion)/i.test(x.snippet)).length;const concern=iran.filter(x=>/(?:safeguard|verification|inspection|enrichment|uranium|cooperation|concern)/i.test(x.snippet)).length;let score=8+Math.min(66,incidents*24)+Math.min(20,concern*5);if(!iran.length)score=8;score=escClamp(score);const reason=iran.length?`IAEA: ${iran.length} עדכונים רלוונטיים לאיראן ב־21 הימים האחרונים, מהם ${incidents} אירועי תקיפה/פגיעה ו־${concern} אזכורי גרעין/פיקוח משמעותיים.`:"לא נמצא בפרסומי IAEA שנקראו עדכון חדש ורלוונטי לאיראן בחלון 21 הימים.";return escSignal("nuclear",score,true,reason,{source:"IAEA",sourceUrl:urls[0],freshness:`${texts.length}/2 מקורות IAEA`,stats:{reached:texts.length,recentIran:iran.length,incidents,concern}});
 }
 function parseMaybeJson(value){if(Array.isArray(value))return value;try{return JSON.parse(String(value||""));}catch{return [];}}
 async function fetchPredictionMarketSignal(){
@@ -3793,18 +3805,19 @@ async function fetchPredictionMarketSignal(){
   if(!payloads.length)return escSignal("market",0,false,"Polymarket אינו זמין כרגע.",{source:"Polymarket",sourceUrl:"https://polymarket.com/",freshness:"לא זמין"});
   const markets=[];for(const payload of payloads){for(const e of Array.isArray(payload?.events)?payload.events:[]){for(const m of Array.isArray(e?.markets)?e.markets:[])markets.push({...m,_event:e});}if(Array.isArray(payload?.markets))markets.push(...payload.markets);}
   let best=null;
-  for(const m of markets){if(m?.active===false||m?.closed===true)continue;const text=String(m?.question||m?.title||m?._event?.title||"");if(!/iran/i.test(text))continue;const outcomes=parseMaybeJson(m?.outcomes),prices=parseMaybeJson(m?.outcomePrices),yi=outcomes.findIndex(x=>String(x).toLowerCase()==="yes"),pRaw=Number(prices[yi>=0?yi:0]);if(!Number.isFinite(pRaw))continue;const yes=escClamp(pRaw<=1?pRaw*100:pRaw),liq=Number(m?.liquidityNum??m?.liquidity??m?._event?.liquidity??0)||0;
+  for(const m of markets){if(m?.active===false||m?.closed===true)continue;
+    const horizon=Date.parse(m.endDate||m.endDateIso||m._event?.endDate||"")-Date.now();
+    if(!(horizon>0&&horizon<=7*86400000))continue;
+    const text=String(m?.question||m?.title||m?._event?.title||"");if(!/iran/i.test(text))continue;const outcomes=parseMaybeJson(m?.outcomes),prices=parseMaybeJson(m?.outcomePrices),yi=outcomes.findIndex(x=>String(x).toLowerCase()==="yes"),pRaw=Number(prices[yi>=0?yi:0]);if(yi<0||prices[yi]==null||prices[yi]===""||!Number.isFinite(pRaw)||pRaw<0||pRaw>1)continue;const yes=escClamp(pRaw<=1?pRaw*100:pRaw),liq=Number(m?.liquidityNum??m?.liquidity??m?._event?.liquidity??0)||0;
     let risk=null,relevance=0,kind="";
     if(/ceasefire.{0,80}continues?\s+through/i.test(text)){risk=100-yes;relevance=100;kind="ceasefire-inverse";}
     else if(/(?:US|U\.S\.|United States|Israel).{0,70}(?:strike|attack|bomb).{0,70}Iran|Iran.{0,70}(?:strike|attack|bomb).{0,70}(?:US|U\.S\.|United States|Israel)/i.test(text)){risk=yes;relevance=88;kind="near-conflict";}
     else if(/(?:strike|attack|military|bomb)/i.test(text)){risk=yes;relevance=62;kind="generic";}
     if(risk===null)continue;
-    const horizonBoost=/(?:within|next)\s+7\s+days|this week|by\s+(?:tomorrow|Friday|Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday)/i.test(text)?10:0;
-    const longPenalty=/(?:before 2027|by (?:November|December)|this year)/i.test(text)?25:0;
-    const rank=relevance+horizonBoost-longPenalty+Math.log10(liq+1)*2;
+    const rank=relevance+(1-horizon/(7*86400000))*10+Math.log10(liq+1)*2;
     if(!best||rank>best.rank)best={m,risk:escClamp(risk),yes,liq,rank,kind,text};
   }
-  if(!best)return escSignal("market",10,true,"לא נמצא כרגע שוק פעיל וקצר־טווח שרלוונטי מספיק למתיחות איראן; הסיגנל נשאר במשקל נמוך.",{source:"Polymarket",sourceUrl:"https://polymarket.com/",freshness:"API ציבורי",stats:{marketsScanned:markets.length}});
+  if(!best)return escSignal("market",0,false,"לא נמצא שוק רלוונטי עם מועד סיום מאומת בשבעת הימים הקרובים.",{source:"Polymarket",sourceUrl:"https://polymarket.com/",freshness:"API ציבורי",stats:{marketsScanned:markets.length}});
   const score=escClamp(Math.round(best.risk)),explanation=best.kind==="ceasefire-inverse"?`הסיכון מחושב כהיפוך מחיר YES בשוק רלוונטי להמשך הפסקת האש: ${best.risk.toFixed(0)}%.`:`מחיר YES בשוק החיזוי הרלוונטי ביותר שנמצא: ${best.yes.toFixed(0)}%.`;
   // V242: do not republish a third-party market question verbatim in the public
   // escalation payload. The question is used internally only to classify risk.
@@ -3859,10 +3872,11 @@ function mergeEscalationExternal(previous,fresh){
   const now=Date.now(),out={signals:{},experimental:{},updatedAt:fresh?.updatedAt||previous?.updatedAt||new Date().toISOString()};
   for(const k of ["aviation","military","notam","airrisk","oil","us","maritime","nuclear","market","diplomatic","intlnews"]){
     const n=fresh?.signals?.[k],p=previous?.signals?.[k];
-    if(n===undefined&&p){out.signals[k]={...p};continue;}
-    if(n?.available!==false){out.signals[k]={...n,stale:false,staleAgeMinutes:0};continue;}
+    const unchanged=n===undefined&&p?.key===k&&!p.stale&&now-Date.parse(p.checkedAt)<20*60000;
+    if(unchanged||(!n&&p?.available===false)){out.signals[k]=p;continue;}
+    if(n?.available===true){out.signals[k]={...n,stale:false,staleAgeMinutes:0};continue;}
     const age=p?now-Date.parse(p.checkedAt||previous?.updatedAt||0):Infinity,ageMinutes=Number.isFinite(age)?Math.max(0,age/60000):Infinity;
-    if(p?.available!==false&&Number.isFinite(age)&&age<60*60000)out.signals[k]={...p,stale:true,staleAgeMinutes:Number(ageMinutes.toFixed(1)),freshness:`נתון שמור מלפני ${Math.max(1,Math.round(ageMinutes))} דק׳`,reason:`${String(p.reason||"").replace(/ \(המקור לא הגיב ברענון האחרון\)$/,'')} (המקור לא הגיב ברענון האחרון)`};
+    if(p?.key===k&&p.available===true&&Number.isFinite(age)&&age<60*60000)out.signals[k]={...p,stale:true,staleAgeMinutes:Number(ageMinutes.toFixed(1)),freshness:`נתון שמור מלפני ${Math.max(1,Math.round(ageMinutes))} דק׳`,reason:`${String(p.reason||"").replace(/ \(המקור לא הגיב ברענון האחרון\)$/,'')} (המקור לא הגיב ברענון האחרון)`};
     else out.signals[k]=n||escSignal(k,0,false,"המקור אינו זמין כרגע.",{freshness:"לא זמין"});
   }
   out.experimental.pizza=fresh?.experimental?.pizza||previous?.experimental?.pizza||null;return out;
@@ -3873,17 +3887,33 @@ async function handleEscalation(request,env,ctx){
     const requestUrl=new URL(request.url),presenceDeviceId=String(requestUrl.searchParams.get("presenceDeviceId")||"").replace(/[^a-zA-Z0-9._:-]/g,"").slice(0,120);
     if(presenceDeviceId&&ctx?.waitUntil)ctx.waitUntil(adminHubCall(env,"/presence",{deviceId:presenceDeviceId,page:"escalation"}).catch(()=>{}));
     const claim=await escalationHubCall(env,"/escalation/claim","POST",{});
-    if(!claim?.claimed&&claim?.public?.latest)return json(claim.public,200,{"Cache-Control":"no-store","X-Hadashota-Version":"252.0.0"});
-    if(!claim?.claimed){const p=await escalationHubCall(env,"/escalation/public");return json(p,200,{"Cache-Control":"no-store","X-Hadashota-Version":"252.0.0"});}
+    if(!claim?.claimed&&claim?.public?.latest)return json(claim.public,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});
+    if(!claim?.claimed){const p=await escalationHubCall(env,"/escalation/public");return json(p,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});}
     const cacheData=await readEscalationNewsCache(request);const orefPromise=fetchOrefForEscalation();const idfWebPromise=fetchIdfOfficialForEscalation();const nscWebPromise=fetchNscOfficialForEscalation();let external=claim.external||null;
-    if(claim.externalDue||!external){const fresh=await collectExternalEscalationSignals();external=mergeEscalationExternal(claim.external,fresh);}
+    if(claim.externalDue||!external){const fresh=await collectExternalEscalationSignals();external=mergeEscalationExternal(claim.external,fresh);}else{external=mergeEscalationExternal(external,null);}
     const [oref,idfWeb,nscWeb]=await Promise.all([orefPromise,idfWebPromise,nscWebPromise]);const localSignals={news:scoreKoteretNews(cacheData),official:scoreOfficialSignal(cacheData,oref,idfWeb,nscWeb)};
     const payload={signals:{...localSignals,...(external?.signals||{})},experimental:external?.experimental||{},external,externalUpdatedAt:external?.updatedAt||claim.externalUpdatedAt||null,collectedAt:new Date().toISOString()};
-    const publicData=await escalationHubCall(env,"/escalation/snapshot","POST",payload);return json(publicData,200,{"Cache-Control":"no-store","X-Hadashota-Version":"252.0.0"});
-  }catch(error){console.warn("Escalation refresh failed",error);try{const p=await escalationHubCall(env,"/escalation/public");return json({...p,refreshError:String(error?.message||error)},200,{"Cache-Control":"no-store","X-Hadashota-Version":"252.0.0"});}catch{return json({ok:false,error:"Escalation index temporarily unavailable"},503,{"Cache-Control":"no-store"});}}
+    const publicData=await escalationHubCall(env,"/escalation/snapshot","POST",payload);return json(publicData,200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});
+  }catch(error){console.warn("Escalation refresh failed",error);try{const p=await escalationHubCall(env,"/escalation/public");return json({...p,refreshError:String(error?.message||error)},200,{"Cache-Control":"no-store","X-Hadashota-Version":"253.0.0"});}catch{return json({ok:false,error:"Escalation index temporarily unavailable"},503,{"Cache-Control":"no-store"});}}
 }
-function escPublicHistory(history){return (Array.isArray(history)?history:[]).filter(x=>x&&Number.isFinite(Number(x.score))&&x.at).slice(-900);}
-function escClosestScore(history,target){let best=null,dist=Infinity;for(const row of history||[]){const d=Math.abs(Date.parse(row?.at||0)-target);if(d<dist){dist=d;best=row;}}return dist<=3*3600000?Number(best?.score):null;}
+// Fixed quarter-hour slots. Keep raw family values private and bounded inside
+// the existing storage row. Negative denotes unavailable or expired data.
+const ESC_SLOT=900000;
+function escHistoryRows(history){
+  const rows=[],cutoff=Date.now()-72*3600000;
+  for(const item of Array.isArray(history)?history:[]){
+    const row=Array.isArray(item)?item:[Date.parse(item?.at),item?.score,item?.raw,item?.modelVersion];
+    if(!Number.isFinite(row[0])||row[0]<cutoff||!Number.isFinite(row[1]))continue;
+    if(rows.length&&Math.floor(rows.at(-1)[0]/ESC_SLOT)===Math.floor(row[0]/ESC_SLOT))rows.pop();
+    rows.push(row);
+  }
+  return rows.slice(-289);
+}
+function escChart(rows){
+  return rows.map(([t,score,raw,modelVersion])=>({at:new Date(t).toISOString(),score,raw,modelVersion}));
+}
+function escPublicHistory(history){return escChart(escHistoryRows(history));}
+function escClosestScore(history,target){let best=null,dist=Infinity;for(const row of history||[]){if(row.modelVersion!==ESCALATION_MODEL_VERSION)continue;const d=Math.abs(Date.parse(row?.at||0)-target);if(d<dist){dist=d;best=row;}}return dist<=16*60000?Number(best?.score):null;}
 async function escUpdateSeriesBaseline(storage,signal,{storageKey,rawField,mode}){
   const now=Date.now();let samples=Array.isArray(await storage.get(storageKey))?await storage.get(storageKey):[];
   samples=samples.filter(x=>Number.isFinite(Number(x?.count))&&Number.isFinite(Date.parse(x?.at))&&now-Date.parse(x.at)<180*86400000);
@@ -3911,11 +3941,14 @@ async function escUpdateSeriesBaseline(storage,signal,{storageKey,rawField,mode}
 }
 function escSignalQualityFactor(s){
   if(!s||s.available===false)return 0;const st=s.stats||{};let q=1;
-  if(s.key==="aviation")q=Math.max(.70,Math.min(1,Number(st.samplePoints||0)/4));
+  if(s.key==="official"&&st.orefAvailable===false)q=.55;
+  else if(s.key==="maritime")q=Math.max(.3,(st.reached??5)/5);
+  else if(s.key==="nuclear")q=(st.reached??2)/2;
+  else if(s.key==="aviation")q=Math.max(.70,Math.min(1,Number(st.samplePoints||0)/4));
   else if(s.key==="military")q=Math.max(.45,Math.min(.75,Number(st.samplePoints||0)/2));
-  else if(s.key==="us")q=Math.max(.60,Math.min(1,Number(st.reached||0)/5));
+  else if(s.key==="us")q=Math.max(.20,Math.min(1,Number(st.reached||0)/5));
   else if(s.key==="diplomatic")q=Math.max(.60,Math.min(1,Number(st.reached||0)/6));
-  else if(s.key==="intlnews")q=Math.max(.65,Math.min(1,Number(st.reached||0)/2));
+  else if(s.key==="intlnews")q=Math.max(.33,Math.min(1,Number(st.reached||0)/3));
   else if(s.key==="market"){const liq=Number(st.liquidity||0);q=liq>=100000?1:liq>=25000?.85:liq>=5000?.68:.55;}
   return q;
 }
@@ -3992,12 +4025,16 @@ async function escUpdateStrategicRegime(storage,{contextNowcast,domainScores,sig
   const out={score:memory,instant:Number(instant.toFixed(1)),floor,supportingDomains:supporting,strongDomains:strong,flagCount,flags,persistence:Number(persistence.toFixed(2)),updatedAt:new Date().toISOString()};await storage.put(key,out);return out;
 }
 async function buildEscalationSnapshot(storage,payload){
-  const now=Date.now(),previous=await storage.get("escalation.latest"),history=escPublicHistory(await storage.get("escalation.history"));let signals=Object.values(payload?.signals||{}).filter(Boolean).map(s=>({...s,weight:ESCALATION_WEIGHTS[s.key]||Number(s.weight)||0,label:ESCALATION_LABELS[s.key]||s.label}));
+  const now=Date.now(),previous=await storage.get("escalation.latest"),history=escHistoryRows(await storage.get("escalation.history"));let signals=Object.values(payload?.signals||{}).filter(Boolean).map(s=>({...s,weight:ESCALATION_WEIGHTS[s.key]||Number(s.weight)||0,label:ESCALATION_LABELS[s.key]||s.label}));
   await escUpdateSeriesBaseline(storage,signals.find(s=>s.key==="aviation"),{storageKey:"escalation.aviation.samples",rawField:"rawCount",mode:"aviation"});
   await escUpdateSeriesBaseline(storage,signals.find(s=>s.key==="military"),{storageKey:"escalation.military.samples",rawField:"rawCount",mode:"military"});
   signals=Object.keys(ESCALATION_WEIGHTS).map(k=>signals.find(s=>s.key===k)||escSignal(k,0,false,"המקור אינו זמין כרגע.",{freshness:"לא זמין"}));
   const prevByKey=new Map((previous?.signals||[]).map(s=>[s.key,s]));signals=signals.map(s=>escSmoothSignalScore(s,prevByKey.get(s.key),previous,now));
   const available=signals.filter(s=>s.available!==false);
+  if(!available.length){
+    await storage.delete("escalation.lock");
+    return {ok:false,latest:previous||null,history:escChart(history),refreshError:"No usable signals"};
+  }
   const staleFactor=s=>{if(!s.stale)return 1;const age=Number(s.staleAgeMinutes??((now-Date.parse(s.checkedAt||0))/60000));if(!Number.isFinite(age))return 0;if(age<=15)return .65;if(age<=30)return .35;if(age<=60)return .15;return 0;};
   const effectiveWeight=s=>Number(s.weight||0)*staleFactor(s)*escSignalQualityFactor(s),availableWeight=available.reduce((a,s)=>a+effectiveWeight(s),0);
   const signalInstantBase=availableWeight?available.reduce((a,s)=>a+escClamp(s.rawSignalScore??s.score)*effectiveWeight(s),0)/availableWeight:0;
@@ -4030,19 +4067,25 @@ async function buildEscalationSnapshot(storage,payload){
       const alpha=gap>=0?alphaUp:alphaDown;score=prev+gap*alpha;
       if(Math.abs(gap)<1.2)score=raw;
       const officialRaw=Number(signals.find(s=>s.key==="official")?.rawSignalScore||0);
-      if(officialRaw>=85&&corroboratingDomains>=2)score=Math.max(score,prev+Math.max(4,gap*.75));
+      // A faster rise can approach the measured value but never overshoot it.
+      if(gap>0&&officialRaw>=85&&corroboratingDomains>=2)score=Math.min(raw,Math.max(score,prev+Math.max(4,gap*.75)));
     }
   }
-  score=Number(escClamp(score).toFixed(1));const level=escLevel(score);let newHistory=history;const last=history[history.length-1];if(!last||now-Date.parse(last.at)>=5*60000)newHistory=[...history,{at:new Date().toISOString(),score:Number(score.toFixed(1)),raw:Number(raw.toFixed(1)),modelVersion:ESCALATION_MODEL_VERSION}].filter(x=>now-Date.parse(x.at)<73*3600000).slice(-900);else{newHistory=[...history.slice(0,-1),{...last,score:Number(score.toFixed(1)),raw:Number(raw.toFixed(1)),at:new Date().toISOString(),modelVersion:ESCALATION_MODEL_VERSION}];}
-  const score6=escClosestScore(newHistory,now-6*3600000),delta6h=Number((score-(Number.isFinite(score6)?score6:(previous?.score??score))).toFixed(1)),coverage=Math.round(availableWeight),confidenceLabel=coverage>=88?"גבוה":coverage>=68?"בינוני":"נמוך";
-  const ranked=available.map(s=>({s,delta:Number(s.score)-Number(prevByKey.get(s.key)?.score??s.score),impact:Number(s.score)*Number(s.weight)/100})).sort((a,b)=>Math.abs(b.delta)*.8+b.impact*.2-(Math.abs(a.delta)*.8+a.impact*.2));const changes=ranked.slice(0,5).map(({s,delta})=>`${s.label}: ${delta>3?`עלה בכ־${Math.round(delta)} נק׳ — `:delta<-3?`ירד בכ־${Math.round(Math.abs(delta))} נק׳ — `:""}${s.reason}`);
+  score=Number(escClamp(score).toFixed(1));const level=escLevel(score);
+  const sample=[now,score,Number(raw.toFixed(1)),ESCALATION_MODEL_VERSION,Math.round(availableWeight),
+    ...signals.map(s=>s.available&&!s.stale?Math.round(s.rawSignalScore):-1)];
+  if(history.length&&Math.floor(history.at(-1)[0]/ESC_SLOT)===Math.floor(now/ESC_SLOT))history.pop();
+  history.push(sample);
+  const newHistory=escChart(history);
+  const score6=escClosestScore(newHistory,now-6*3600000),delta6h=Number.isFinite(score6)?Number((score-score6).toFixed(1)):null,coverage=Math.round(availableWeight),confidenceLabel=coverage>=88?"גבוה":coverage>=68?"בינוני":"נמוך";
+  const ranked=available.map(s=>({s,delta:Number(s.score)-Number(prevByKey.get(s.key)?.score??s.score),impact:Number(s.score)*effectiveWeight(s)/100})).sort((a,b)=>Math.abs(b.delta)*.8+b.impact*.2-(Math.abs(a.delta)*.8+a.impact*.2));const changes=ranked.slice(0,3).map(({s,delta})=>`${s.label}: ${delta>3?`עלה בכ־${Math.round(delta)} נק׳ — `:delta<-3?`ירד בכ־${Math.round(Math.abs(delta))} נק׳ — `:""}${s.reason}`);
   if(strategicRegime.floor>preRegimeRaw+1)changes.unshift(`מצב בסיס אסטרטגי: כמה משפחות מידע בלתי־תלויות עדיין מאשרות לחץ מבני מתמשך; רכיב הזיכרון הנתוני מונע נרמול מהיר מדי של מצב חריג.`);
-  if(calibrationReset)changes.unshift("כיול V194: המדד אותחל למודל Reality Nowcast שמפריד בין תמונת מצב מיידית להקשר מתמשך ומצליב תחומים בלתי־תלויים — ללא תוספת נקודות ידנית.");
+  if(calibrationReset)changes.unshift("שיטת החישוב עודכנה. המגמה תוצג כשיצטברו נתונים בני השוואה.");
   const sourceHealth={live:live.length,stale:available.filter(s=>s.stale).length,unavailable:signals.filter(s=>s.available===false).length,coverage};
   const latest={modelVersion:ESCALATION_MODEL_VERSION,score,rawScore:Number(raw.toFixed(1)),preRegimeRaw:Number(preRegimeRaw.toFixed(1)),level:level.label,levelKey:level.key,updatedAt:new Date().toISOString(),delta6h,coverage,confidenceLabel,availableSignals:available.length,totalSignals:Object.keys(ESCALATION_WEIGHTS).length,elevatedSignals:elevated,corroboratingDomains,strongDomains,multiplier,domainScores,domainInstantScores,strategicRegime,nowcast:{signalInstantBase:Number(signalInstantBase.toFixed(1)),signalContextBase:Number(signalContextBase.toFixed(1)),instantDomains:instantDomains.score,contextDomains:contextDomains.score,immediateScore:Number(immediateScore.toFixed(1)),contextualScore:Number(contextualScore.toFixed(1))},sourceHealth,calibrationReset,signals,changes:changes.slice(0,6),experimental:payload?.experimental||{},disclaimer:"מדד 0–100 של עוצמת המתיחות בזמן אמת; אינו הסתברות למלחמה ואינו תחזית מודיעינית."};
   let _pushCandidate=null;
-  if(previous&&previous.modelVersion===ESCALATION_MODEL_VERSION&&Number.isFinite(Number(previous.score))){const prevScore=Number(previous.score),score1h=escClosestScore(newHistory,now-60*60000),delta1h=Number((score-(Number.isFinite(score1h)?score1h:prevScore)).toFixed(1));const threshold=[85,70,50].find(t=>prevScore<t&&score>=t)||0;const rapid=delta1h>=10&&score>=40&&corroboratingDomains>=2;if(threshold||rapid){_pushCandidate={fingerprint:`escalation:${threshold||"rapid"}:${Math.round(score)}:${Math.floor(now/(15*60000))}`,kind:"escalation",title:`📡 דופק ההסלמה עלה ל-${Math.round(score)}/100`,body:threshold?`${level.label} · המדד חצה את רף ${threshold}. כמה אינדיקציות ציבוריות מתחזקות במקביל.`:`${level.label} · עלייה של ${Math.round(delta1h)} נק׳ בשעה האחרונה.`,url:"/escalation",score,threshold:threshold||null,delta1h,at:new Date().toISOString()};}}
-  await storage.put("escalation.latest",latest);await storage.put("escalation.history",newHistory);if(payload?.external){await storage.put("escalation.external",payload.external);await storage.put("escalation.external.updatedAt",payload?.externalUpdatedAt||payload.external?.updatedAt||new Date().toISOString());}await storage.delete("escalation.lock");return {ok:true,latest,history:newHistory,experimental:latest.experimental,_pushCandidate,methodology:{modelVersion:ESCALATION_MODEL_VERSION,weights:ESCALATION_WEIGHTS,refreshSeconds:60,externalRefreshMinutes:15,scoreMeaning:"intensity-not-probability",signalFamilies:Object.keys(ESCALATION_WEIGHTS).length,sourcesConfigured:SOURCES.length+2,corroborationThreshold:60}};
+  if(previous&&previous.modelVersion===ESCALATION_MODEL_VERSION&&Number.isFinite(Number(previous.score))){const prevScore=Number(previous.score),score1h=escClosestScore(newHistory,now-60*60000),delta1h=Number((score-(Number.isFinite(score1h)?score1h:prevScore)).toFixed(1));const threshold=[85,70,50].find(t=>prevScore<t&&score>=t)||0;const rapid=Number.isFinite(score1h)&&delta1h>=10&&score>=40&&corroboratingDomains>=2;if((threshold||rapid)&&coverage>=45&&corroboratingDomains>=2){_pushCandidate={fingerprint:`escalation:${threshold||"rapid"}:${Math.round(score)}:${Math.floor(now/(15*60000))}`,kind:"escalation",title:`📡 דופק ההסלמה עלה ל-${Math.round(score)}/100`,body:threshold?`${level.label} · המדד חצה את רף ${threshold}. כמה אינדיקציות ציבוריות מתחזקות במקביל.`:`${level.label} · עלייה של ${Math.round(delta1h)} נק׳ בשעה האחרונה.`,url:"/escalation",score,threshold:threshold||null,delta1h,at:new Date().toISOString()};}}
+  await storage.put("escalation.latest",latest);await storage.put("escalation.history",history);if(payload?.external){await storage.put("escalation.external",payload.external);await storage.put("escalation.external.updatedAt",payload?.externalUpdatedAt||payload.external?.updatedAt||new Date().toISOString());}await storage.delete("escalation.lock");return {ok:true,latest,history:newHistory,experimental:latest.experimental,_pushCandidate,methodology:{modelVersion:ESCALATION_MODEL_VERSION,weights:ESCALATION_WEIGHTS,refreshSeconds:60,externalRefreshMinutes:15,scoreMeaning:"intensity-not-probability",signalFamilies:Object.keys(ESCALATION_WEIGHTS).length,sourcesConfigured:SOURCES.length+2,corroborationThreshold:60}};
 }
 
 
@@ -4661,7 +4704,7 @@ async function storeBackgroundMonitor(storage,input={},existingSnapshot=undefine
     collectorFailures:input?.collectorFailures&&typeof input.collectorFailures==="object"?input.collectorFailures:{},
     error:String(input?.error||"").slice(0,260),
     at:nowIso,
-    version:"252.0.0"
+    version:"253.0.0"
   };
   // V237: callers that already read the monitor may pass that exact snapshot.
   // This preserves ordering/rank safeguards while avoiding a duplicate Storage read.
@@ -4766,7 +4809,7 @@ async function refreshBackgroundNewsShards(env,ctx,shards=[],tickStartedAt=""){
 async function collectServerRecentNewsContext(){
   // V236: escalation consumes recent rows only. This is the exact pre-cluster
   // portion of collectServerPushContext, without computing an unused lead.
-  const now=Date.now(),cutoff=now-30*60*60*1000;
+  const now=Date.now(),cutoff=now-48*60*60*1000;
   const payloads=[];
   for(const shard of ESCALATION_SHARDS){
     const payload=await readBackgroundShardPayload(shard);
@@ -4775,7 +4818,7 @@ async function collectServerRecentNewsContext(){
   const recent=flattenNewsPayloadRows(payloads).filter((item)=>{
     const t=Date.parse(item?.publishedAt||0);
     return Number.isFinite(t)&&t>=cutoff&&t<=now+10*60*1000;
-  }).map((item)=>({...item,category:classify(item)})).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+  });
   return {recent,now,shards:payloads.length};
 }
 
@@ -4810,7 +4853,7 @@ async function runBackgroundEscalationFromNews(env,recent=[],orefSnapshot=null) 
   // three five-minute groups, so each family stays on roughly a 15-minute cadence
   // without stacking the whole external set into one scheduled invocation.
   try{
-    const claim=await escalationHubCall(env,"/escalation/claim","POST",{});
+    const claim=await escalationHubCall(env,"/escalation/claim","POST",{background:true});
     if(!claim?.claimed)return;
     let external=claim.external||null;
     const externalGroup=Math.floor(Date.now()/(5*60*1000))%3;
@@ -5549,7 +5592,7 @@ async function compactOldAnalyticsDays(storage,now){
   return {scanned:rows.size,deleted:await retentionDeleteBatches(storage,remove),compacted};
 }
 async function runDailyStorageRetentionV248(storage,now=Date.now()){
-  const day=new Date(now).toISOString().slice(0,10),result={day,at:new Date(now).toISOString(),version:"252.0.0",newsArchivePersistent:false};
+  const day=new Date(now).toISOString().slice(0,10),result={day,at:new Date(now).toISOString(),version:"253.0.0",newsArchivePersistent:false};
   const days=(n)=>now-n*86400000;
   result.notifications=await retentionDeletePrefix(storage,"notification:",days(STORAGE_RETENTION_V248.notificationDays));
   result.pushEvents=await retentionDeletePrefix(storage,"push.event:",days(STORAGE_RETENTION_V248.pushEventDays));
@@ -5573,7 +5616,7 @@ async function maybeRunDailyStorageRetentionV248(storage,now=Date.now()){
   const day=d.toISOString().slice(0,10);
   if(String(await storage.get("maintenance.retention.lastDay")||"")===day)return null;
   try{return await runDailyStorageRetentionV248(storage,now);}catch(error){
-    const row={day,at:new Date(now).toISOString(),version:"252.0.0",error:String(error?.message||error).slice(0,260)};
+    const row={day,at:new Date(now).toISOString(),version:"253.0.0",error:String(error?.message||error).slice(0,260)};
     await storage.put("maintenance.retention.lastError",row);return row;
   }
 }
@@ -5608,7 +5651,7 @@ export class PushHub {
     if(url.pathname==="/config"){
       const keys=await ensureVapidKeys(storage);
       const stats=await ensurePushStats(storage);
-      return json({enabled:true,publicKey:keys.publicKey,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},fanout:"paged-alarm",mode:"true-web-push",version:"252.0.0"},200,{"Cache-Control":"no-store"});
+      return json({enabled:true,publicKey:keys.publicKey,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},fanout:"paged-alarm",mode:"true-web-push",version:"253.0.0"},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/subscribe"&&request.method==="POST"){
@@ -5897,7 +5940,7 @@ export class PushHub {
       const presenceRows=[...(await storage.list({prefix:"presence:",limit:5000})).entries()],onlineCutoff=Date.now()-150000;let onlineTotal=0,onlineHome=0,onlineEscalation=0;for(const [key,row] of presenceRows){const seen=Date.parse(row?.lastSeenAt||0);if(Number.isFinite(seen)&&seen>=onlineCutoff){onlineTotal+=1;if(row?.page==="escalation")onlineEscalation+=1;else onlineHome+=1;}else if(Number.isFinite(seen)&&Date.now()-seen>24*3600000)await storage.delete(key);}
       const peakHour=[...hourOfDay].sort((a,b)=>Number(b.views||0)-Number(a.views||0))[0]||{hour:0,views:0};
       const peakDay=[...dayRows].sort((a,b)=>Number(b.views||0)-Number(a.views||0))[0]||null;const todayParts=analyticsJerusalemParts();const today=stripAnalyticsDay(await storage.get(`analytics.day:${todayParts.date}`)||{date:todayParts.date,views:0,pages:{},unique:0,uniqueHome:0,uniqueEscalation:0,devices:{mobile:0,tablet:0,desktop:0},sources:{direct:0,google:0,meta:0,x:0,whatsapp:0,share:0,internal:0,other:0},referrerDomains:{}});
-      return json({ok:true,version:"252.0.0",analytics:{summary,days:dayRows,hours:hourRows,hourOfDay,peakHour,peakDay,today},push:{subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastResult:lastResult||null,activeJob:activeJob||null,latestNotification:latestNotification||null,latestLead:latestLead||null,leadCandidate:leadCandidate||null,lastPushedFingerprint:lastPushedFingerprint||null,backgroundNews:backgroundNews||null,backgroundHeartbeat:backgroundHeartbeat||null,lastDecision:lastDecision||null,history:history.slice(-50).reverse(),adminDevices:{registered:adminDeviceRows.length,pushReady:adminPushReady,activeSessions:activeSessions.length,items:adminDeviceItems},online:{total:onlineTotal,home:onlineHome,escalation:onlineEscalation}},escalation:escalation?{score:escalation.score,level:escalation.level,updatedAt:escalation.updatedAt,delta6h:escalation.delta6h,sourceHealth:escalation.sourceHealth,coverage:escalation.coverage}:null,contacts:{total:Number(contactSummary.total||0),newCount:Number(contactSummary.newCount||0),items:contactRows}},200,{"Cache-Control":"no-store"});
+      return json({ok:true,version:"253.0.0",analytics:{summary,days:dayRows,hours:hourRows,hourOfDay,peakHour,peakDay,today},push:{subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastResult:lastResult||null,activeJob:activeJob||null,latestNotification:latestNotification||null,latestLead:latestLead||null,leadCandidate:leadCandidate||null,lastPushedFingerprint:lastPushedFingerprint||null,backgroundNews:backgroundNews||null,backgroundHeartbeat:backgroundHeartbeat||null,lastDecision:lastDecision||null,history:history.slice(-50).reverse(),adminDevices:{registered:adminDeviceRows.length,pushReady:adminPushReady,activeSessions:activeSessions.length,items:adminDeviceItems},online:{total:onlineTotal,home:onlineHome,escalation:onlineEscalation}},escalation:escalation?{score:escalation.score,level:escalation.level,updatedAt:escalation.updatedAt,delta6h:escalation.delta6h,sourceHealth:escalation.sourceHealth,coverage:escalation.coverage}:null,contacts:{total:Number(contactSummary.total||0),newCount:Number(contactSummary.newCount||0),items:contactRows}},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/admin/contact"&&request.method==="POST"){
@@ -5939,9 +5982,16 @@ export class PushHub {
       const fullDisplay=await storage.get("lead.fullDisplay");
       const displayLatest=await storage.get("lead.displayLatest");
       const displayDiagnostic=fullDisplay?{fingerprint:String(fullDisplay.fingerprint||""),savedAt:fullDisplay.savedAt||null,sources:Number(fullDisplay.uniqueSources||0),reports:Array.isArray(fullDisplay.reports)?fullDisplay.reports.length:0,hasImage:!!String(fullDisplay?.item?.imageUrl||"").trim(),title:String(displayLatest?.title||fullDisplay?.item?.title||""),mode:String(displayLatest?.displayReason||""),pushQualified:displayLatest?.pushQualified===true}:null;
-      return json({enabled:true,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastPushedFingerprint:previous||null,latest:latest||null,leadDisplay:displayDiagnostic,background:background||null,backgroundHeartbeat:heartbeat||null,backgroundMonitor:backgroundMonitor||null,backgroundLastError:backgroundLastError||null,lastDecision:lastDecision||null,fanoutActive:!!activeJob,lastResult:lastResult||null,lastFailureDetails:lastFailureDetails||null,version:"252.0.0"},200,{"Cache-Control":"no-store"});
+      return json({enabled:true,subscriptions:Number(stats.count||0),platforms:stats.platforms||{},lastPushedFingerprint:previous||null,latest:latest||null,leadDisplay:displayDiagnostic,background:background||null,backgroundHeartbeat:heartbeat||null,backgroundMonitor:backgroundMonitor||null,backgroundLastError:backgroundLastError||null,lastDecision:lastDecision||null,fanoutActive:!!activeJob,lastResult:lastResult||null,lastFailureDetails:lastFailureDetails||null,version:"253.0.0"},200,{"Cache-Control":"no-store"});
     }
 
+    if(url.pathname==="/escalation/summary"&&request.method==="GET"){
+      const last=await storage.get("escalation.latest");
+      const fresh=last?.modelVersion===ESCALATION_MODEL_VERSION&&Date.now()-Date.parse(last.updatedAt)<12*60000;
+      if(!fresh)return json({ok:false,latest:null});
+      const {score,level,levelKey,updatedAt,delta6h,availableSignals,totalSignals,coverage}=last;
+      return json({ok:true,latest:{score,level,levelKey,updatedAt,delta6h,availableSignals,totalSignals,coverage}});
+    }
     if(url.pathname==="/escalation/public"&&request.method==="GET") {
       const latest=await storage.get("escalation.latest");
       const history=escPublicHistory(await storage.get("escalation.history"));
@@ -5951,20 +6001,22 @@ export class PushHub {
 
     if(url.pathname==="/escalation/claim"&&request.method==="POST") {
       const latest=await storage.get("escalation.latest");
-      const history=escPublicHistory(await storage.get("escalation.history"));
+      const background=(await request.json().catch(()=>null))?.background===true;
       const external=await storage.get("escalation.external");
       const externalUpdatedAt=await storage.get("escalation.external.updatedAt");
       const lock=await storage.get("escalation.lock");
       const now=Date.now();
       const latestAge=latest?now-Date.parse(latest.updatedAt||0):Infinity;
       const lockAge=lock?now-Date.parse(lock.at||0):Infinity;
+      const needsPublic=!background&&((latest&&latestAge<ESCALATION_PUBLIC_REFRESH_MS)||(lock&&lockAge<ESCALATION_LOCK_MS));
+      const history=needsPublic?escPublicHistory(await storage.get("escalation.history")):[];
       const publicState={ok:!!latest,latest:latest||null,history,experimental:latest?.experimental||{},methodology:{modelVersion:ESCALATION_MODEL_VERSION,weights:ESCALATION_WEIGHTS,refreshSeconds:60,externalRefreshMinutes:15,scoreMeaning:"intensity-not-probability",signalFamilies:Object.keys(ESCALATION_WEIGHTS).length,sourcesConfigured:SOURCES.length+2,corroborationThreshold:60}};
       if(latest&&Number.isFinite(latestAge)&&latestAge<ESCALATION_PUBLIC_REFRESH_MS)return json({claimed:false,reason:"fresh",public:publicState,external,externalUpdatedAt},200,{"Cache-Control":"no-store"});
       if(lock&&Number.isFinite(lockAge)&&lockAge<ESCALATION_LOCK_MS)return json({claimed:false,reason:"locked",public:publicState,external,externalUpdatedAt},200,{"Cache-Control":"no-store"});
       const token=crypto.randomUUID();
       await storage.put("escalation.lock",{token,at:new Date().toISOString()});
       const externalAge=externalUpdatedAt?now-Date.parse(externalUpdatedAt):Infinity;
-      return json({claimed:true,token,external:external||null,externalUpdatedAt:externalUpdatedAt||null,externalDue:!external||!Number.isFinite(externalAge)||externalAge>ESCALATION_EXTERNAL_TTL_MS,public:publicState},200,{"Cache-Control":"no-store"});
+      return json({claimed:true,token,external:external||null,externalUpdatedAt:externalUpdatedAt||null,externalDue:!external||!Number.isFinite(externalAge)||externalAge>ESCALATION_EXTERNAL_TTL_MS},200,{"Cache-Control":"no-store"});
     }
 
     if(url.pathname==="/escalation/snapshot"&&request.method==="POST") {
@@ -5988,10 +6040,10 @@ export class PushHub {
       if(previousMonitor?.state==="running"&&Number.isFinite(previousStarted)&&Date.now()-previousStarted>45000){
         await storage.put("push.backgroundLastError",{
           at:nowIso,tickStartedAt:String(previousMonitor?.tickStartedAt||""),phase:String(previousMonitor?.phase||"unknown"),
-          error:"PREVIOUS_RUN_INCOMPLETE_OR_TIMED_OUT",elapsedMs:Date.now()-previousStarted,version:"252.0.0"
+          error:"PREVIOUS_RUN_INCOMPLETE_OR_TIMED_OUT",elapsedMs:Date.now()-previousStarted,version:"253.0.0"
         });
       }
-      const heartbeat={at:nowIso,tickStartedAt:String(data?.tickStartedAt||""),version:"252.0.0"};
+      const heartbeat={at:nowIso,tickStartedAt:String(data?.tickStartedAt||""),version:"253.0.0"};
       await storage.put("push.backgroundHeartbeat",heartbeat);
       // V248: piggyback bounded housekeeping on the existing heartbeat. The helper
       // is a no-op on 1,439 of 1,440 daily ticks and creates no extra DO request.

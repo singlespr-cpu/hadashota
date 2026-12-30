@@ -1,4 +1,4 @@
-const KOTERET_CLIENT_BUILD = "251.0.0";
+const KOTERET_CLIENT_BUILD = "253.0.0";
 const KOTERET_CACHE_SCHEMA = "copyright-public-projection-v250-1";
 
 (function healOldClientState() {
@@ -390,17 +390,22 @@ function installInteractionSafetyNet() {
   }, { capture: false });
 }
 
+function clearEscalationSummary(){
+  for(const node of [el.navEscalationScore,el.homeEscalationScore,el.stripEscalationScore,el.mobileTopEscalationScore])if(node)node.textContent="—";
+  for(const node of [el.homeEscalationLevel,el.stripEscalationLevel,el.mobileTopEscalationLevel,el.homeEscalationTrend])if(node)node.textContent="ממתין לעדכון";
+  for(const node of [el.escalationTeaser,el.desktopEscalationBox,el.mobileEscalationTop])node?.removeAttribute("data-level");
+}
 async function loadEscalationTeaser() {
   if (!el.escalationTeaser && !el.navEscalationScore && !el.desktopEscalationBox && !el.mobileEscalationTop) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch("/api/escalation", { cache: "no-store", signal: controller.signal, headers: { Accept: "application/json" } });
+    const response = await fetch("/api/escalation?summary=1", { cache: "no-store", signal: controller.signal, headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Escalation HTTP ${response.status}`);
     const payload = await response.json();
     const latest = payload?.latest;
-    if (!latest || !Number.isFinite(Number(latest.score))) return;
-    const score = Math.round(Number(latest.score));
+    if (!latest || !Number.isFinite(latest.score)) return clearEscalationSummary();
+    const score = Math.floor(Number(latest.score));
     if (el.navEscalationScore) el.navEscalationScore.textContent = String(score);
     if (el.homeEscalationScore) el.homeEscalationScore.textContent = String(score);
     if (el.stripEscalationScore) el.stripEscalationScore.textContent = String(score);
@@ -411,12 +416,13 @@ async function loadEscalationTeaser() {
     if (el.homeEscalationTrend) {
       const delta = Number(latest.delta6h || 0);
       const arrow = delta > 1 ? "↑" : delta < -1 ? "↓" : "→";
-      el.homeEscalationTrend.textContent = `${arrow} ${Math.abs(delta).toFixed(0)} נק׳ ב־6 שעות · ${latest.availableSignals || 0}/${latest.totalSignals || 12} סיגנלים פעילים`;
+      el.homeEscalationTrend.textContent = latest.delta6h==null ? "אוסף נתוני מגמה" : `${arrow} ${Math.abs(delta).toFixed(0)} נק׳ ב־6 שעות · ${latest.availableSignals || 0}/${latest.totalSignals || 12} סיגנלים פעילים`;
     }
     el.escalationTeaser?.setAttribute("data-level", String(latest.levelKey || "routine"));
     el.desktopEscalationBox?.setAttribute("data-level", String(latest.levelKey || "routine"));
     el.mobileEscalationTop?.setAttribute("data-level", String(latest.levelKey || "routine"));
   } catch (error) {
+    clearEscalationSummary();
     if (error?.name !== "AbortError") console.warn("Escalation teaser refresh failed", error);
   } finally { clearTimeout(timer); }
 }
@@ -744,9 +750,9 @@ async function verifyApiVersion() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     const apiVersion = String(data?.version || "");
-    marker.textContent = apiVersion ? `גרסה V251 · API ${apiVersion}` : "גרסה V251 · API לא מזוהה";
+    marker.textContent = apiVersion ? `גרסה V253 · API ${apiVersion}` : "גרסה V253 · API לא מזוהה";
   } catch (error) {
-    marker.textContent = "גרסה V251 · API לא מחובר";
+    marker.textContent = "גרסה V253 · API לא מחובר";
     console.warn("Koteret Plus API health check failed", error);
   } finally {
     clearTimeout(timer);
@@ -1495,7 +1501,7 @@ async function fetchNewsBundle() {
     const params = new URLSearchParams({ _: String(Math.floor(Date.now() / 15000)) });
     const presenceDeviceId = presenceDeviceIdIfDue();
     if (presenceDeviceId) params.set("presenceDeviceId", presenceDeviceId);
-    const response = await fetch(`/api/news-bundle?${params}`, {
+    const response = await fetch(`/api/news-bundle?partial=1&${params}`, {
       headers: { Accept: "application/json" },
       signal: controller.signal,
       cache: "no-store",
@@ -1541,7 +1547,9 @@ async function loadNews(force = false, fromRetry = false, silent = false) {
     if (background && !force) {
       try {
         const bundledPayloads = await fetchNewsBundle();
-        results = bundledPayloads.map((value) => ({ status: "fulfilled", value }));
+        // Reuse cache hits even when just one publisher group is missing.
+        results = await Promise.allSettled(bundledPayloads.map((value,i) =>
+          Array.isArray(value?.items) ? value : fetchNewsShard(NEWS_SHARDS[i],false,i*NEWS_SHARD_STAGGER_MS)));
       } catch (error) {
         console.warn("News bundle unavailable; falling back to shard requests", error);
       }
